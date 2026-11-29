@@ -2,6 +2,7 @@
 
 #include "library.h"
 #include "player.h"
+#include "ui.h"
 
 #include <SDL_ttf.h>
 #include <dirent.h>
@@ -180,12 +181,7 @@ static bool save_folder(bool usb, const char *path)
 
 static void draw_text(SDL_Surface *screen, TTF_Font *font, const char *text, int x, int y)
 {
-    SDL_Surface *label = TTF_RenderUTF8_Blended(font, text, (SDL_Color){235, 242, 250, 255});
-    if (label) {
-        SDL_Rect destination = {x, y, 0, 0};
-        SDL_BlitSurface(label, NULL, screen, &destination);
-        SDL_FreeSurface(label);
-    }
+    ui_draw_text(screen, font, text, x, y, screen->w - x * 2, (SDL_Color){235, 242, 250, 255});
 }
 
 static bool draw_library(SDL_Window *window, TTF_Font *font, const char *path,
@@ -219,15 +215,10 @@ static bool draw_library(SDL_Window *window, TTF_Font *font, const char *path,
 StorageResult browse_local_library(SDL_Window *window, SDL_JoystickID controller,
                                   bool usb, bool *running)
 {
-    if (TTF_Init() < 0) {
-        SDL_Log("TTF_Init: %s", TTF_GetError());
-        return STORAGE_INACCESSIBLE;
-    }
     SDL_Surface *screen = SDL_GetWindowSurface(window);
-    TTF_Font *font = TTF_OpenFont("/data/AniT/font.ttf", screen ? SDL_max(16, screen->h / 34) : 24);
+    TTF_Font *font = ui_open_font(screen ? SDL_max(16, screen->h / 34) : 24);
     if (!font) {
-        SDL_Log("Local library requires /data/AniT/font.ttf: %s", TTF_GetError());
-        TTF_Quit();
+        SDL_Log("Local library font: %s", TTF_GetError());
         return STORAGE_INACCESSIBLE;
     }
 
@@ -323,6 +314,5 @@ StorageResult browse_local_library(SDL_Window *window, SDL_JoystickID controller
     }
     clear_directory(&directory);
     TTF_CloseFont(font);
-    TTF_Quit();
     return result;
 }

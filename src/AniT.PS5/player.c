@@ -1,4 +1,5 @@
 #include "player.h"
+#include "ui.h"
 
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -14,7 +15,24 @@ typedef struct {
     Uint64 seek_requested_at;
     Uint64 paused_at;
     Uint64 clock_start;
+    SDL_Window *window;
+    TTF_Font *font;
 } PlaybackControls;
+
+static void show_pause_controls(const PlaybackControls *controls)
+{
+    SDL_Surface *screen = SDL_GetWindowSurface(controls->window);
+    if (!screen || !controls->font) {
+        return;
+    }
+    const int margin = screen->w / 14;
+    SDL_Rect panel = {margin, screen->h * 4 / 5, screen->w - margin * 2, screen->h / 9};
+    SDL_FillRect(screen, &panel, SDL_MapRGB(screen->format, 15, 22, 35));
+    ui_draw_text(screen, controls->font, "Pausado    X Retomar    ← →  Voltar/avançar 10 s    Círculo Sair",
+        panel.x + margin / 4, panel.y + panel.h / 4, panel.w - margin / 2,
+        (SDL_Color){245, 249, 253, 255});
+    SDL_UpdateWindowSurface(controls->window);
+}
 
 static bool wait_for_frame(PlaybackControls *controls, SDL_JoystickID controller, Uint64 offset)
 {
@@ -38,6 +56,9 @@ static bool wait_for_frame(PlaybackControls *controls, SDL_JoystickID controller
                         controls->paused_at = now;
                     }
                     controls->paused = !controls->paused;
+                    if (controls->paused) {
+                        show_pause_controls(controls);
+                    }
                 } else if (event.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_LEFT ||
                            event.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {
                     controls->seek_seconds =
@@ -136,7 +157,12 @@ bool play_video(SDL_Window *window, SDL_JoystickID controller, const char *path)
     struct SwsContext *scaler = NULL;
     AVDictionary *options = NULL;
     const AVCodec *codec = NULL;
-    PlaybackControls controls = { .playing = true };
+    SDL_Surface *screen = SDL_GetWindowSurface(window);
+    PlaybackControls controls = {
+        .playing = true,
+        .window = window,
+        .font = ui_open_font(screen ? SDL_max(16, screen->h / 32) : 23)
+    };
 
     const bool network = SDL_strncmp(path, "http://", 7) == 0;
     const Uint64 open_started = SDL_GetTicks64();
@@ -248,6 +274,9 @@ bool play_video(SDL_Window *window, SDL_JoystickID controller, const char *path)
     }
 
 cleanup:
+    if (controls.font) {
+        TTF_CloseFont(controls.font);
+    }
     if (result < 0 && result != AVERROR_EOF) {
         char message[AV_ERROR_MAX_STRING_SIZE];
         av_strerror(result, message, sizeof message);

@@ -2,7 +2,8 @@
 #define ANIT_PS5_NETWORK_H
 
 #include "storage.h"
+#include <SDL.h>
 
-StorageResult find_network_episode(char episode[PATH_MAX]);
+StorageResult browse_network_library(SDL_Window *window, SDL_JoystickID controller, bool *running);
 
 #endif

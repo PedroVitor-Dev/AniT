@@ -3,8 +3,8 @@
 #include <stdbool.h>
 #include "library.h"
 #include "network.h"
-#include "player.h"
 #include "storage.h"
+#include "ui.h"
 
 static SDL_GameController *open_controller(void)
 {
@@ -22,7 +22,8 @@ static SDL_GameController *open_controller(void)
 
 enum Source { USB_SOURCE, INTERNAL_SOURCE, LAN_SOURCE, SOURCE_COUNT };
 
-static int draw(SDL_Window *window, bool connected, int selected, const StorageResult results[SOURCE_COUNT])
+static int draw(SDL_Window *window, TTF_Font *title, TTF_Font *text, bool connected,
+                int selected, const StorageResult results[SOURCE_COUNT])
 {
     SDL_Surface *surface = SDL_GetWindowSurface(window);
     if (!surface) {
@@ -32,38 +33,48 @@ static int draw(SDL_Window *window, bool connected, int selected, const StorageR
     const int width = surface->w;
     const int height = surface->h;
     const Uint32 background = SDL_MapRGB(surface->format, 15, 22, 35);
-    const Uint32 inactive = SDL_MapRGB(surface->format, 51, 65, 85);
+    const Uint32 inactive = SDL_MapRGB(surface->format, 28, 41, 59);
     const Uint32 accent = SDL_MapRGB(surface->format, 47, 167, 255);
-    const Uint32 success = SDL_MapRGB(surface->format, 46, 204, 138);
-    const Uint32 waiting = SDL_MapRGB(surface->format, 241, 167, 71);
-    const Uint32 unavailable = SDL_MapRGB(surface->format, 220, 65, 65);
-    SDL_Rect status = { width / 8, height / 5, width * 3 / 4, height / 28 };
+    const Uint32 focused = SDL_MapRGB(surface->format, 29, 65, 98);
+    const SDL_Color white = {245, 249, 253, 255};
+    const SDL_Color muted = {191, 207, 224, 255};
+    const SDL_Color warning = {255, 191, 125, 255};
+    const int margin = width / 14;
+    const int gap = width / 40;
+    const int card_width = (width - 2 * margin - 2 * gap) / SOURCE_COUNT;
+    const int pad = width / 55;
+    const char *const labels[SOURCE_COUNT] = {"Pendrive USB", "Armazenamento interno", "Rede local"};
+    const char *const descriptions[SOURCE_COUNT] = {
+        "Episódios no pendrive", "Pastas do PS5", "Biblioteca do computador"
+    };
 
-    if (SDL_FillRect(surface, NULL, background) < 0 ||
-        SDL_FillRect(surface, &status, connected ? accent : waiting) < 0) {
+    if (SDL_FillRect(surface, NULL, background) < 0) {
         return -1;
     }
+    ui_draw_text(surface, title, "AniT", margin, height / 10, width - margin * 2, white);
+    ui_draw_text(surface, text, "Escolha uma origem", margin, height / 5, width - margin * 2, muted);
 
     for (int index = 0; index < SOURCE_COUNT; ++index) {
-        SDL_Rect card = { width * (2 + 5 * index) / 18, height / 3, width * 2 / 9, height / 3 };
-        if (SDL_FillRect(surface, &card, index == selected ? accent : inactive) < 0) {
+        SDL_Rect card = {margin + (card_width + gap) * index, height / 3, card_width, height / 3};
+        if (SDL_FillRect(surface, &card, index == selected ? focused : inactive) < 0) {
             return -1;
         }
 
-        SDL_Rect indicator = { card.x + card.w / 8, card.y + card.h / 4,
-            card.w * 3 / 4, card.h / 2 };
-        Uint32 color = background;
-        switch (results[index]) {
-        case STORAGE_READABLE_EPISODE: color = success; break;
-        case STORAGE_NO_READABLE_EPISODE: color = waiting; break;
-        case STORAGE_INACCESSIBLE: color = unavailable; break;
-        case STORAGE_UNTESTED: break;
-        }
-        if (SDL_FillRect(surface, &indicator, color) < 0) {
+        SDL_Rect rail = {card.x, card.y, card.w, SDL_max(3, height / 120)};
+        if (index == selected && SDL_FillRect(surface, &rail, accent) < 0) {
             return -1;
+        }
+        const int label_width = card.w - pad * 2;
+        ui_draw_text(surface, text, labels[index], card.x + pad, card.y + card.h / 4, label_width, white);
+        ui_draw_text(surface, text, descriptions[index], card.x + pad, card.y + card.h / 2, label_width, muted);
+        if (results[index] == STORAGE_INACCESSIBLE) {
+            ui_draw_text(surface, text, "Origem indisponível", card.x + pad,
+                         card.y + card.h * 3 / 4, label_width, warning);
         }
     }
 
+    ui_draw_text(surface, text, connected ? "← →  Mover     X  Abrir     Círculo  Sair" : "Conecte um DualSense",
+                 margin, height * 5 / 6, width - margin * 2, connected ? muted : warning);
     return SDL_UpdateWindowSurface(window);
 }
 
@@ -76,10 +87,29 @@ int main(void)
         return 1;
     }
 
-    SDL_Window *window = SDL_CreateWindow("AniT - Storage",
+    SDL_Window *window = SDL_CreateWindow("AniT",
         SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 1280, 720, SDL_WINDOW_FULLSCREEN);
     if (!window) {
         SDL_Log("SDL_CreateWindow: %s", SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+
+    if (TTF_Init() < 0) {
+        SDL_Log("TTF_Init: %s", TTF_GetError());
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+    SDL_Surface *surface = SDL_GetWindowSurface(window);
+    TTF_Font *title = ui_open_font(surface ? SDL_max(26, surface->h / 15) : 48);
+    TTF_Font *text = ui_open_font(surface ? SDL_max(14, surface->h / 32) : 23);
+    if (!title || !text) {
+        SDL_Log("AniT font: %s", TTF_GetError());
+        if (title) TTF_CloseFont(title);
+        if (text) TTF_CloseFont(text);
+        TTF_Quit();
+        SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
     }
@@ -91,8 +121,13 @@ int main(void)
     int result = 0;
 
     while (running) {
+        if (draw(window, title, text, controller != NULL, selected, results) < 0) {
+            SDL_Log("Draw failed: %s", SDL_GetError());
+            result = 1;
+            break;
+        }
         SDL_Event event;
-        while (SDL_PollEvent(&event)) {
+        if (SDL_WaitEvent(&event)) {
             if (event.type == SDL_QUIT) {
                 running = false;
             } else if (event.type == SDL_CONTROLLERDEVICEADDED && !controller) {
@@ -112,12 +147,8 @@ int main(void)
                     break;
                 case SDL_CONTROLLER_BUTTON_A:
                 {
-                    char episode[PATH_MAX];
                     if (selected == LAN_SOURCE) {
-                        results[selected] = find_network_episode(episode);
-                        if (results[selected] == STORAGE_READABLE_EPISODE) {
-                            running = play_video(window, event.cbutton.which, episode);
-                        }
+                        results[selected] = browse_network_library(window, event.cbutton.which, &running);
                     } else {
                         results[selected] = browse_local_library(window, event.cbutton.which,
                             selected == USB_SOURCE, &running);
@@ -133,19 +164,19 @@ int main(void)
                     break;
                 }
             }
-        }
-
-        if (running && draw(window, controller != NULL, selected, results) < 0) {
-            SDL_Log("Draw failed: %s", SDL_GetError());
+        } else {
+            SDL_Log("Input failed: %s", SDL_GetError());
             result = 1;
             break;
         }
-        SDL_Delay(16);
     }
 
     if (controller) {
         SDL_GameControllerClose(controller);
     }
+    TTF_CloseFont(text);
+    TTF_CloseFont(title);
+    TTF_Quit();
     SDL_DestroyWindow(window);
     SDL_Quit();
     return result;
