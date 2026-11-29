@@ -1,5 +1,6 @@
 #include "network.h"
 #include "player.h"
+#include "progress.h"
 #include "ui.h"
 
 #include <SDL.h>
@@ -127,7 +128,13 @@ static bool draw_network(SDL_Window *window, TTF_Font *font, json_t *items, size
             SDL_FillRect(screen, &focus, SDL_MapRGB(screen->format, 27, 91, 145));
         }
         const char *name = json_string_value(json_object_get(json_array_get(items, index), "name"));
-        ui_draw_text(screen, font, name, margin + row / 5, y + row / 8, width - row / 2, white);
+        const bool resumable = progress_position(true, name) > 0;
+        const int status_width = resumable ? screen->w / 7 : 0;
+        ui_draw_text(screen, font, name, margin + row / 5, y + row / 8, width - row / 2 - status_width, white);
+        if (resumable) {
+            ui_draw_text(screen, font, "Continuar", margin + width - status_width,
+                         y + row / 8, status_width, muted);
+        }
     }
     ui_draw_text(screen, font, "↑ ↓  Mover     X  Reproduzir     Círculo  Voltar",
                  margin, 11 * row, width, muted);
@@ -174,16 +181,25 @@ StorageResult browse_network_library(SDL_Window *window, SDL_JoystickID controll
                 break;
             case SDL_CONTROLLER_BUTTON_A:
                 if (count) {
-                    const json_t *item = json_array_get(items, selected);
-                    const char *route = json_string_value(json_object_get(item, "url"));
                     const int origin_length = (int)(strchr(url + 7, '/') - url);
-                    char episode[PATH_MAX];
-                    const int length = snprintf(episode, sizeof episode, "%.*s%s", origin_length, url, route);
-                    if (length > 0 && (size_t)length < sizeof episode) {
-                        *running = play_video(window, controller, episode);
-                        SDL_GameController *pad = SDL_GameControllerFromInstanceID(controller);
-                        browsing = pad && SDL_GameControllerGetAttached(pad);
+                    for (;;) {
+                        const json_t *item = json_array_get(items, selected);
+                        const char *route = json_string_value(json_object_get(item, "url"));
+                        const char *name = json_string_value(json_object_get(item, "name"));
+                        char episode[PATH_MAX];
+                        const int length = snprintf(episode, sizeof episode, "%.*s%s", origin_length, url, route);
+                        if (length <= 0 || (size_t)length >= sizeof episode) {
+                            break;
+                        }
+                        const PlaybackResult action = play_video(window, controller, episode, name);
+                        *running = action != PLAYBACK_QUIT;
+                        if (action != PLAYBACK_NEXT || selected + 1 >= count) {
+                            break;
+                        }
+                        ++selected;
                     }
+                    SDL_GameController *pad = SDL_GameControllerFromInstanceID(controller);
+                    browsing = pad && SDL_GameControllerGetAttached(pad);
                 }
                 break;
             case SDL_CONTROLLER_BUTTON_B:

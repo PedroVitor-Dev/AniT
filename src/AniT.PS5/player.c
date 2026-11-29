@@ -1,4 +1,5 @@
 #include "player.h"
+#include "progress.h"
 #include "ui.h"
 
 #include <libavcodec/avcodec.h>
@@ -10,7 +11,7 @@
 typedef struct {
     bool playing;
     bool paused;
-    bool quit;
+    PlaybackResult action;
     int seek_seconds;
     Uint64 seek_requested_at;
     Uint64 paused_at;
@@ -28,7 +29,7 @@ static void show_pause_controls(const PlaybackControls *controls)
     const int margin = screen->w / 14;
     SDL_Rect panel = {margin, screen->h * 4 / 5, screen->w - margin * 2, screen->h / 9};
     SDL_FillRect(screen, &panel, SDL_MapRGB(screen->format, 15, 22, 35));
-    ui_draw_text(screen, controls->font, "Pausado    X Retomar    ← →  Voltar/avançar 10 s    Círculo Sair",
+    ui_draw_text(screen, controls->font, "Pausado    X Retomar    ← →  10 s    R1 Próximo    Círculo Voltar",
         panel.x + margin / 4, panel.y + panel.h / 4, panel.w - margin / 2,
         (SDL_Color){245, 249, 253, 255});
     SDL_UpdateWindowSurface(controls->window);
@@ -40,13 +41,16 @@ static bool wait_for_frame(PlaybackControls *controls, SDL_JoystickID controller
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT) {
-                controls->quit = true;
+                controls->action = PLAYBACK_QUIT;
                 controls->playing = false;
             } else if (event.type == SDL_CONTROLLERDEVICEREMOVED &&
                        event.cdevice.which == controller) {
                 controls->playing = false;
             } else if (event.type == SDL_CONTROLLERBUTTONDOWN && event.cbutton.which == controller) {
                 if (event.cbutton.button == SDL_CONTROLLER_BUTTON_B) {
+                    controls->playing = false;
+                } else if (event.cbutton.button == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) {
+                    controls->action = PLAYBACK_NEXT;
                     controls->playing = false;
                 } else if (event.cbutton.button == SDL_CONTROLLER_BUTTON_A) {
                     const Uint64 now = SDL_GetTicks64();
@@ -147,7 +151,8 @@ static int draw_frame(SDL_Window *window, SDL_Surface **image, struct SwsContext
     return SDL_UpdateWindowSurface(window);
 }
 
-bool play_video(SDL_Window *window, SDL_JoystickID controller, const char *path)
+PlaybackResult play_video(SDL_Window *window, SDL_JoystickID controller, const char *path,
+                          const char *episode)
 {
     AVFormatContext *media = NULL;
     AVCodecContext *decoder = NULL;
@@ -166,8 +171,13 @@ bool play_video(SDL_Window *window, SDL_JoystickID controller, const char *path)
 
     const bool network = SDL_strncmp(path, "http://", 7) == 0;
     const Uint64 open_started = SDL_GetTicks64();
+    Uint64 last_checkpoint = open_started;
     Uint64 seek_started = 0;
     bool first_frame = true;
+    bool completed = false;
+    int64_t position_ms = -1;
+    const int64_t resume_ms = progress_position(network, episode);
+    int64_t checkpoint_position = resume_ms;
     int result = av_dict_set(&options, "protocol_whitelist", network ? "http,tcp" : "file", 0);
     if (result >= 0 && network) {
         result = av_dict_set(&options, "rw_timeout", "5000000", 0);
@@ -212,7 +222,11 @@ bool play_video(SDL_Window *window, SDL_JoystickID controller, const char *path)
             controls.seek_seconds = 0;
             if (position != AV_NOPTS_VALUE) {
                 const int64_t delta = av_rescale_q(seconds, (AVRational){1, 1}, video->time_base);
-                const int64_t target = SDL_max(first_pts, position + delta);
+                int64_t target = SDL_max(first_pts, position + delta);
+                if (video->duration > 0) {
+                    const int64_t margin = av_rescale_q(1, (AVRational){1, 1}, video->time_base);
+                    target = SDL_min(target, first_pts + SDL_max(0, video->duration - margin));
+                }
                 const int seek_result = av_seek_frame(media, stream, target, AVSEEK_FLAG_BACKWARD);
                 if (seek_result >= 0) {
                     avcodec_flush_buffers(decoder);
@@ -236,15 +250,28 @@ bool play_video(SDL_Window *window, SDL_JoystickID controller, const char *path)
         }
         result = next_frame(media, decoder, stream, packet, frame);
         if (result < 0) {
+            completed = result == AVERROR_EOF && seek_target == AV_NOPTS_VALUE && position_ms >= 0;
             break;
         }
         if (frame->best_effort_timestamp != AV_NOPTS_VALUE) {
             const int64_t pts = frame->best_effort_timestamp;
+            if (first_pts == AV_NOPTS_VALUE) {
+                first_pts = pts;
+                if (resume_ms > 0) {
+                    const int64_t delta = av_rescale_q(resume_ms, (AVRational){1, 1000}, video->time_base);
+                    if ((video->duration <= 0 || delta < video->duration) && delta > 0 &&
+                        av_seek_frame(media, stream, pts + delta, AVSEEK_FLAG_BACKWARD) >= 0) {
+                        avcodec_flush_buffers(decoder);
+                        seek_target = pts + delta;
+                        controls.clock_start = SDL_GetTicks64();
+                        continue;
+                    }
+                }
+            }
             if (seek_target != AV_NOPTS_VALUE && pts < seek_target) {
                 continue;
             }
             seek_target = AV_NOPTS_VALUE;
-            if (first_pts == AV_NOPTS_VALUE) first_pts = pts;
             if (segment_start == AV_NOPTS_VALUE) segment_start = pts;
             offset = av_rescale_q(pts - segment_start, video->time_base, (AVRational){1, 1000});
         }
@@ -260,6 +287,16 @@ bool play_video(SDL_Window *window, SDL_JoystickID controller, const char *path)
             break;
         }
         const Uint64 presented_at = SDL_GetTicks64();
+        if (frame->best_effort_timestamp != AV_NOPTS_VALUE) {
+            position_ms = av_rescale_q(position - first_pts, video->time_base, (AVRational){1, 1000});
+            position_ms = SDL_max(0, position_ms);
+            if (presented_at - last_checkpoint >= 15000) {
+                if (progress_save(network, episode, position_ms)) {
+                    checkpoint_position = position_ms;
+                }
+                last_checkpoint = presented_at;
+            }
+        }
         if (first_frame) {
             SDL_Log("Playback [%s] first frame: %llu ms", network ? "LAN" : "local",
                     (unsigned long long)(presented_at - open_started));
@@ -274,6 +311,11 @@ bool play_video(SDL_Window *window, SDL_JoystickID controller, const char *path)
     }
 
 cleanup:
+    if (completed) {
+        progress_save(network, episode, 0);
+    } else if (position_ms >= 0 && position_ms != checkpoint_position) {
+        progress_save(network, episode, position_ms);
+    }
     if (controls.font) {
         TTF_CloseFont(controls.font);
     }
@@ -289,5 +331,5 @@ cleanup:
     avcodec_free_context(&decoder);
     avformat_close_input(&media);
     av_dict_free(&options);
-    return !controls.quit;
+    return controls.action;
 }

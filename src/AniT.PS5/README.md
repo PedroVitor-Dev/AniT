@@ -42,6 +42,21 @@ o resultado do teste.
 O player reproduz a imagem. Áudio, troca de faixas e legendas ainda precisam
 ser implementados.
 
+## Progresso e próximo episódio
+
+- As listas marcam episódios interrompidos com **Continuar**. Pressione **X**
+  para reproduzir a partir da posição salva. **R1** abre o próximo vídeo da
+  mesma lista. No último episódio, **R1** volta à lista.
+- O player atualiza `/data/AniT/progress.json` a cada 15 segundos durante a
+  reprodução e ao sair. Chegar ao fim remove a posição salva.
+- A identificação usa o caminho do arquivo local ou o nome relativo do
+  episódio no catálogo LAN. Mudar um arquivo local de pasta ou trocar a porta
+  USB pode mudar seu caminho. Reiniciar o servidor LAN preserva o progresso
+  desde que o nome relativo do episódio seja o mesmo.
+- Para validar, abra um episódio de cada origem, assista por mais de 15
+  segundos e saia com **Círculo**. Feche o AniT, reabra, confirme **Continuar**
+  e teste **R1**. Termine um episódio e confira se a marca desaparece.
+
 ## Rede local
 
 1. Inicie o [servidor LAN do AniT](../../tools/ps5/README.md) no PC conectado à

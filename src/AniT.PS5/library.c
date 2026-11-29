@@ -2,6 +2,7 @@
 
 #include "library.h"
 #include "player.h"
+#include "progress.h"
 #include "ui.h"
 
 #include <SDL_ttf.h>
@@ -184,6 +185,12 @@ static void draw_text(SDL_Surface *screen, TTF_Font *font, const char *text, int
     ui_draw_text(screen, font, text, x, y, screen->w - x * 2, (SDL_Color){235, 242, 250, 255});
 }
 
+static bool entry_path(char output[PATH_MAX], const char *folder, const Entry *entry)
+{
+    const int length = snprintf(output, PATH_MAX, "%s/%s", folder, entry->name);
+    return length > 0 && length < PATH_MAX;
+}
+
 static bool draw_library(SDL_Window *window, TTF_Font *font, const char *path,
                          const Directory *directory, size_t selected, const char *message)
 {
@@ -204,8 +211,12 @@ static bool draw_library(SDL_Window *window, TTF_Font *font, const char *path,
             SDL_Rect row = {left, y, screen->w - left * 2, row_height};
             SDL_FillRect(screen, &row, SDL_MapRGB(screen->format, 27, 91, 145));
         }
-        draw_text(screen, font, entry->folder ? "Pasta" : "Vídeo", left + 8, y + 4);
-        draw_text(screen, font, entry->name, left + screen->w / 8, y + 4);
+        char episode[PATH_MAX];
+        const bool resumable = !entry->folder && entry_path(episode, path, entry) &&
+            progress_position(false, episode) > 0;
+        const char *label = entry->folder ? "Pasta" : (resumable ? "Continuar" : "Vídeo");
+        draw_text(screen, font, label, left + 8, y + 4);
+        draw_text(screen, font, entry->name, left + screen->w / 6, y + 4);
     }
     draw_text(screen, font, "X Abrir    Triângulo Salvar pasta    Círculo Voltar    Options Atualizar",
         left, 11 * row_height);
@@ -292,8 +303,7 @@ StorageResult browse_local_library(SDL_Window *window, SDL_JoystickID controller
                 if (directory.count) {
                     const Entry *entry = &directory.items[selected];
                     char next[PATH_MAX];
-                    const int length = snprintf(next, sizeof next, "%s/%s", path, entry->name);
-                    if (length < 0 || length >= PATH_MAX) {
+                    if (!entry_path(next, path, entry)) {
                         message = "Caminho muito longo.";
                         break;
                     }
@@ -302,7 +312,16 @@ StorageResult browse_local_library(SDL_Window *window, SDL_JoystickID controller
                         selected = 0;
                     } else {
                         result = STORAGE_READABLE_EPISODE;
-                        *running = play_video(window, controller, next);
+                        PlaybackResult action = play_video(window, controller, next, next);
+                        while (action == PLAYBACK_NEXT && selected + 1 < directory.count &&
+                               !directory.items[selected + 1].folder) {
+                            if (!entry_path(next, path, &directory.items[selected + 1])) {
+                                break;
+                            }
+                            ++selected;
+                            action = play_video(window, controller, next, next);
+                        }
+                        *running = action != PLAYBACK_QUIT;
                         SDL_GameController *pad = SDL_GameControllerFromInstanceID(controller);
                         browsing = pad && SDL_GameControllerGetAttached(pad);
                     }

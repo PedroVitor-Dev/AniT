@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include "library.h"
 #include "network.h"
+#include "progress.h"
 #include "storage.h"
 #include "ui.h"
 
@@ -177,6 +178,7 @@ int main(void)
     TTF_CloseFont(text);
     TTF_CloseFont(title);
     TTF_Quit();
+    progress_close();
     SDL_DestroyWindow(window);
     SDL_Quit();
     return result;
