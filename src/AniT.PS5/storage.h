@@ -1,6 +1,7 @@
 #ifndef ANIT_PS5_STORAGE_H
 #define ANIT_PS5_STORAGE_H
 #include <limits.h>
+#include <stdbool.h>
 
 typedef enum {
     STORAGE_UNTESTED,
@@ -9,7 +10,6 @@ typedef enum {
     STORAGE_READABLE_EPISODE
 } StorageResult;
 
-StorageResult probe_usb_storage(char episode[PATH_MAX]);
-StorageResult probe_internal_storage(char episode[PATH_MAX]);
+bool is_video(const char *name);
 
 #endif

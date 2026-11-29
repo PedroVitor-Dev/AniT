@@ -6,7 +6,7 @@ pastas e a imagem de episódios locais e pela LAN no firmware 13.60.
 ## Build
 
 Use um ambiente POSIX com o [SDK Prospero](https://github.com/ps5-payload-dev/sdk),
-LLVM/LLD, SDL2 2.0.18 ou superior e FFmpeg com libavformat, libavcodec,
+LLVM/LLD, SDL2 2.0.18 ou superior, SDL2_ttf e FFmpeg com libavformat, libavcodec,
 libavutil, libswscale, suporte a HTTP/TCP e Jansson. Instale as bibliotecas
 compiladas para PS5 no SDK.
 [PacBrew](https://github.com/ps5-payload-dev/pacbrew-repo)
@@ -23,28 +23,24 @@ do SDL2, do FFmpeg e do LLVM ao relatar o resultado do teste.
 
 ## Teste no PS5 13.60
 
-1. Coloque um episódio diretamente na pasta `AniT` na raiz do pendrive. O app
-   testa `/mnt/usb0/AniT` até `/mnt/usb3/AniT`. No armazenamento interno,
-   coloque outro episódio diretamente em `/data/AniT/episodes`.
-2. Abra o ELF pelo ambiente homebrew que você já usa. A barra superior fica
-   azul com um controle reconhecido e âmbar enquanto aguarda.
-3. Selecione o cartão esquerdo para USB ou direito para armazenamento interno
-   com o direcional. Pressione **X** para testar a origem selecionada e abrir o
-   primeiro episódio legível.
-4. Confira o indicador central de cada cartão. Verde indica que o app leu um
-   byte de um episódio. Âmbar indica pasta acessível sem episódio legível.
-   Vermelho indica que o app não conseguiu acessar ou listar a pasta. O
-   indicador escuro indica uma origem ainda não testada.
-5. Durante o vídeo, use **X** para pausar ou retomar e **Círculo** para voltar
-   aos cartões. Teste um MP4 e depois um MKV, deixando um arquivo de cada vez
-   na pasta para garantir que o app abra o episódio desejado.
-6. Se quiser testar outra porta USB, encerre com **Círculo**, mova o pendrive e
-   abra o app de novo. Registre a cor dos dois cartões e, se o ambiente
-   exibir a saída do ELF, as linhas com os caminhos e resultados.
+1. Coloque uma fonte TrueType de sua escolha em `/data/AniT/font.ttf`. O
+   navegador local usa essa fonte para mostrar caminhos e nomes de arquivos.
+2. Crie uma subpasta com um MP4 e um MKV no pendrive e outra no armazenamento
+   interno, dentro de `/data/AniT`. Abra o ELF.
+3. Selecione **USB** (cartão esquerdo) ou **armazenamento interno** (cartão do
+   meio) e pressione **X**. O USB lista os volumes disponíveis de `usb0` até
+   `usb3`. Use **Cima/Baixo** para selecionar, **X** para entrar numa pasta
+   ou abrir um episódio e **Círculo** para voltar.
+4. Dentro da pasta desejada, pressione **Triângulo** para salvá-la como
+   pasta inicial daquela origem. Saia e reabra a biblioteca para verificar
+   a restauração. O app salva a preferência em `/data/AniT`.
+5. Desligue o PC e repita a reprodução a partir das duas origens. No vídeo,
+   use **X** para pausar ou retomar e **Círculo** para voltar à lista.
+6. Após sair do vídeo, remova o pendrive e confira se o navegador volta à
+   lista de volumes. Use **Options** para atualizar após reconectar o USB.
 
-O diagnóstico verifica os arquivos diretamente na pasta de teste. O player
-deste incremento reproduz a imagem. Áudio, troca de faixas e legendas ainda
-precisam ser implementados.
+O player reproduz a imagem. Áudio, troca de faixas e legendas ainda precisam
+ser implementados.
 
 ## Rede local
 

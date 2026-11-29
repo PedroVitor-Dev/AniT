@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include <stdbool.h>
+#include "library.h"
 #include "network.h"
 #include "player.h"
 #include "storage.h"
@@ -112,17 +113,18 @@ int main(void)
                 case SDL_CONTROLLER_BUTTON_A:
                 {
                     char episode[PATH_MAX];
-                    switch (selected) {
-                    case USB_SOURCE: results[selected] = probe_usb_storage(episode); break;
-                    case INTERNAL_SOURCE: results[selected] = probe_internal_storage(episode); break;
-                    case LAN_SOURCE: results[selected] = find_network_episode(episode); break;
-                    }
-                    if (results[selected] == STORAGE_READABLE_EPISODE) {
-                        running = play_video(window, event.cbutton.which, episode);
-                        if (!SDL_GameControllerGetAttached(controller)) {
-                            SDL_GameControllerClose(controller);
-                            controller = open_controller();
+                    if (selected == LAN_SOURCE) {
+                        results[selected] = find_network_episode(episode);
+                        if (results[selected] == STORAGE_READABLE_EPISODE) {
+                            running = play_video(window, event.cbutton.which, episode);
                         }
+                    } else {
+                        results[selected] = browse_local_library(window, event.cbutton.which,
+                            selected == USB_SOURCE, &running);
+                    }
+                    if (!SDL_GameControllerGetAttached(controller)) {
+                        SDL_GameControllerClose(controller);
+                        controller = open_controller();
                     }
                     break;
                 }
