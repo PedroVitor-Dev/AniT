@@ -11,6 +11,7 @@ typedef struct {
     bool paused;
     bool quit;
     int seek_seconds;
+    Uint64 seek_requested_at;
     Uint64 paused_at;
     Uint64 clock_start;
 } PlaybackControls;
@@ -41,6 +42,7 @@ static bool wait_for_frame(PlaybackControls *controls, SDL_JoystickID controller
                            event.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {
                     controls->seek_seconds =
                         event.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_LEFT ? -10 : 10;
+                    controls->seek_requested_at = SDL_GetTicks64();
                 }
             }
         }
@@ -137,6 +139,9 @@ bool play_video(SDL_Window *window, SDL_JoystickID controller, const char *path)
     PlaybackControls controls = { .playing = true };
 
     const bool network = SDL_strncmp(path, "http://", 7) == 0;
+    const Uint64 open_started = SDL_GetTicks64();
+    Uint64 seek_started = 0;
+    bool first_frame = true;
     int result = av_dict_set(&options, "protocol_whitelist", network ? "http,tcp" : "file", 0);
     if (result >= 0 && network) {
         result = av_dict_set(&options, "rw_timeout", "5000000", 0);
@@ -185,6 +190,7 @@ bool play_video(SDL_Window *window, SDL_JoystickID controller, const char *path)
                 const int seek_result = av_seek_frame(media, stream, target, AVSEEK_FLAG_BACKWARD);
                 if (seek_result >= 0) {
                     avcodec_flush_buffers(decoder);
+                    seek_started = controls.paused ? 0 : controls.seek_requested_at;
                     seek_target = target;
                     position = target;
                     segment_start = AV_NOPTS_VALUE;
@@ -226,6 +232,17 @@ bool play_video(SDL_Window *window, SDL_JoystickID controller, const char *path)
                        av_guess_sample_aspect_ratio(media, video, frame)) < 0) {
             SDL_Log("Video output failed: %s", SDL_GetError());
             break;
+        }
+        const Uint64 presented_at = SDL_GetTicks64();
+        if (first_frame) {
+            SDL_Log("Playback [%s] first frame: %llu ms", network ? "LAN" : "local",
+                    (unsigned long long)(presented_at - open_started));
+            first_frame = false;
+        }
+        if (seek_started != 0) {
+            SDL_Log("Playback [%s] first frame after seek: %llu ms", network ? "LAN" : "local",
+                    (unsigned long long)(presented_at - seek_started));
+            seek_started = 0;
         }
         offset += frame_ms;
     }

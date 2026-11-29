@@ -19,6 +19,34 @@ O comando imprime a URL do catálogo. Use uma rede local confiável e compartilh
 
 O catálogo contém um array `episodes`, com o caminho relativo em `name` e a rota de mídia em `url`. A rota de mídia aceita `GET`, `HEAD` e um intervalo `Range: bytes=…` por requisição. O servidor entrega o arquivo original sem transcodificação. Codecs, múltiplas faixas e legendas embutidas dependem do cliente.
 
+## Medir a transmissão
+
+Execute o benchmark com Node.js em um segundo dispositivo conectado à mesma
+rede do PC. O número opcional seleciona o episódio pela ordem do catálogo,
+começando em 1.
+
+```powershell
+node tools/ps5/lan-benchmark.mjs '<URL do catálogo>' 1
+```
+
+O teste mede o tempo de obtenção do catálogo, a latência até o primeiro byte
+no início e no meio do arquivo e a taxa de uma transferência de até 32 MiB.
+Use um episódio acima de 32 MiB para medir a taxa e repita três vezes por
+conexão. Um teste no próprio PC mede o caminho local pelo sistema operacional.
+
+No PS5, use o mesmo MP4 e MKV em cada conexão disponível. Repita três vezes
+em cada cenário e anote:
+
+- Tempo até a primeira imagem. Procure `Playback [LAN] first frame` na
+  saída do app. O intervalo começa ao abrir a mídia, depois do catálogo.
+- Tempo do avanço até a primeira imagem. Com o vídeo rodando, pressione
+  **Direita** uma vez e procure `Playback [LAN] first frame after seek`.
+- Travamentos visíveis durante um trecho com bitrate alto. Repita a
+  reprodução pelo USB e compare os sintomas para orientar o diagnóstico.
+
+Compare os resultados de Ethernet e Wi-Fi com o mesmo arquivo antes de
+ajustar o buffer. Os tempos do console incluem leitura e decodificação.
+
 ## Validação no console
 
 1. Abrir o mesmo episódio pela LAN, por USB e pelo armazenamento interno.
