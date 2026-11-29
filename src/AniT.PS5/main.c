@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include <stdbool.h>
+#include "storage.h"
 
 static SDL_GameController *open_controller(void)
 {
@@ -16,7 +17,7 @@ static SDL_GameController *open_controller(void)
     return NULL;
 }
 
-static int draw(SDL_Window *window, bool connected, int selected, bool confirmed)
+static int draw(SDL_Window *window, bool connected, int selected, const StorageResult results[2])
 {
     SDL_Surface *surface = SDL_GetWindowSurface(window);
     if (!surface) {
@@ -30,6 +31,7 @@ static int draw(SDL_Window *window, bool connected, int selected, bool confirmed
     const Uint32 accent = SDL_MapRGB(surface->format, 47, 167, 255);
     const Uint32 success = SDL_MapRGB(surface->format, 46, 204, 138);
     const Uint32 waiting = SDL_MapRGB(surface->format, 241, 167, 71);
+    const Uint32 unavailable = SDL_MapRGB(surface->format, 220, 65, 65);
     SDL_Rect status = { width / 8, height / 5, width * 3 / 4, height / 28 };
 
     if (SDL_FillRect(surface, NULL, background) < 0 ||
@@ -39,8 +41,20 @@ static int draw(SDL_Window *window, bool connected, int selected, bool confirmed
 
     for (int index = 0; index < 2; ++index) {
         SDL_Rect card = { width * (1 + 3 * index) / 8, height / 3, width / 3, height / 3 };
-        const Uint32 color = index == selected ? (confirmed ? success : accent) : inactive;
-        if (SDL_FillRect(surface, &card, color) < 0) {
+        if (SDL_FillRect(surface, &card, index == selected ? accent : inactive) < 0) {
+            return -1;
+        }
+
+        SDL_Rect indicator = { card.x + card.w / 8, card.y + card.h / 4,
+            card.w * 3 / 4, card.h / 2 };
+        Uint32 color = background;
+        switch (results[index]) {
+        case STORAGE_READABLE_EPISODE: color = success; break;
+        case STORAGE_NO_READABLE_EPISODE: color = waiting; break;
+        case STORAGE_INACCESSIBLE: color = unavailable; break;
+        case STORAGE_UNTESTED: break;
+        }
+        if (SDL_FillRect(surface, &indicator, color) < 0) {
             return -1;
         }
     }
@@ -57,7 +71,7 @@ int main(void)
         return 1;
     }
 
-    SDL_Window *window = SDL_CreateWindow("AniT - DualSense",
+    SDL_Window *window = SDL_CreateWindow("AniT - Storage",
         SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 1280, 720, SDL_WINDOW_FULLSCREEN);
     if (!window) {
         SDL_Log("SDL_CreateWindow: %s", SDL_GetError());
@@ -67,7 +81,7 @@ int main(void)
 
     SDL_GameController *controller = open_controller();
     bool running = true;
-    bool confirmed = false;
+    StorageResult results[2] = { STORAGE_UNTESTED, STORAGE_UNTESTED };
     int selected = 0;
     int result = 0;
 
@@ -82,7 +96,6 @@ int main(void)
                        !SDL_GameControllerGetAttached(controller)) {
                 SDL_GameControllerClose(controller);
                 controller = open_controller();
-                confirmed = false;
             } else if (event.type == SDL_CONTROLLERBUTTONDOWN && controller &&
                        event.cbutton.which ==
                            SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller))) {
@@ -90,10 +103,9 @@ int main(void)
                 case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
                 case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
                     selected = event.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
-                    confirmed = false;
                     break;
                 case SDL_CONTROLLER_BUTTON_A:
-                    confirmed = true;
+                    results[selected] = selected == 0 ? probe_usb_storage() : probe_internal_storage();
                     break;
                 case SDL_CONTROLLER_BUTTON_B:
                     running = false;
@@ -102,7 +114,7 @@ int main(void)
             }
         }
 
-        if (running && draw(window, controller != NULL, selected, confirmed) < 0) {
+        if (running && draw(window, controller != NULL, selected, results) < 0) {
             SDL_Log("Draw failed: %s", SDL_GetError());
             result = 1;
             break;

@@ -1,6 +1,7 @@
 # Protótipo do cliente AniT para PS5
 
-Este executável testa abertura em tela cheia e entrada do DualSense no firmware 13.60.
+Este executável testa abertura em tela cheia, entrada do DualSense e leitura de
+episódios no firmware 13.60.
 
 ## Build
 
@@ -18,11 +19,20 @@ do SDL2 e do LLVM ao relatar o resultado do teste.
 
 ## Teste no PS5 13.60
 
-Abra o ELF pelo ambiente homebrew que você já usa e verifique:
+1. Coloque um episódio diretamente na pasta `AniT` na raiz do pendrive. O app
+   testa `/mnt/usb0/AniT` até `/mnt/usb3/AniT`. No armazenamento interno,
+   coloque outro episódio diretamente em `/data/AniT/episodes`.
+2. Abra o ELF pelo ambiente homebrew que você já usa. A barra superior fica
+   azul com um controle reconhecido e âmbar enquanto aguarda.
+3. Selecione o cartão esquerdo para USB ou direito para armazenamento interno
+   com o direcional. Pressione **X** para testar a origem selecionada.
+4. Confira o indicador central de cada cartão. Verde indica que o app leu um
+   byte de um episódio. Âmbar indica pasta acessível sem episódio legível.
+   Vermelho indica que o app não conseguiu acessar ou listar a pasta. O
+   indicador escuro indica uma origem ainda não testada.
+5. Se quiser testar outra porta USB, encerre com **Círculo**, mova o pendrive e
+   abra o app de novo. Registre a cor dos dois cartões e, se o ambiente
+   exibir a saída do ELF, as linhas com os caminhos e resultados.
 
-1. A tela mostra uma barra e dois cartões. A barra fica azul com um controle reconhecido e âmbar enquanto aguarda.
-2. Esquerda e direita no direcional trocam o cartão azul.
-3. **X** deixa o cartão selecionado verde. Mover o foco restaura o azul.
-4. **Círculo** fecha o protótipo.
-
-Registre se o app abre e quais comandos responderam.
+O diagnóstico verifica os arquivos diretamente na pasta de teste. Ele não
+percorre subpastas nem decodifica vídeo. O app só abre os arquivos para leitura.
