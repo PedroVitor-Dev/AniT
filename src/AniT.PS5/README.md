@@ -1,13 +1,14 @@
 # Protótipo do cliente AniT para PS5
 
 Este executável testa abertura em tela cheia, entrada do DualSense, acesso às
-pastas e a imagem de episódios locais no firmware 13.60.
+pastas e a imagem de episódios locais e pela LAN no firmware 13.60.
 
 ## Build
 
 Use um ambiente POSIX com o [SDK Prospero](https://github.com/ps5-payload-dev/sdk),
 LLVM/LLD, SDL2 2.0.18 ou superior e FFmpeg com libavformat, libavcodec,
-libavutil e libswscale. Instale as bibliotecas compiladas para PS5 no SDK.
+libavutil, libswscale, suporte a HTTP/TCP e Jansson. Instale as bibliotecas
+compiladas para PS5 no SDK.
 [PacBrew](https://github.com/ps5-payload-dev/pacbrew-repo)
 
 A partir da raiz do AniT, execute:
@@ -42,5 +43,18 @@ do SDL2, do FFmpeg e do LLVM ao relatar o resultado do teste.
    exibir a saída do ELF, as linhas com os caminhos e resultados.
 
 O diagnóstico verifica os arquivos diretamente na pasta de teste. O player
-deste incremento reproduz apenas a imagem. Áudio, avanço, troca de faixas e
-legendas ficam para os próximos incrementos do passo 3.
+deste incremento reproduz a imagem. Áudio, troca de faixas e legendas ainda
+precisam ser implementados.
+
+## Rede local
+
+1. Inicie o [servidor LAN do AniT](../../tools/ps5/README.md) no PC conectado à
+   mesma rede do console.
+2. Salve a URL completa do catálogo em `/data/AniT/lan.txt` no PS5, em uma única
+   linha de texto sem BOM. Atualize o arquivo se reiniciar o servidor.
+3. Selecione o terceiro cartão, à direita, e pressione **X**. O app registra
+   os títulos recebidos no log e tenta abrir o primeiro episódio válido.
+   O indicador do cartão informa se o catálogo retornou um episódio válido.
+4. Durante o vídeo, use **Esquerda/Direita** para voltar ou avançar 10 segundos.
+   Confirme com um arquivo que tenha mais de 20 segundos e repita o teste em
+   um MP4 e num MKV. Use **Círculo** para voltar aos cartões.

@@ -10,6 +10,7 @@ typedef struct {
     bool playing;
     bool paused;
     bool quit;
+    int seek_seconds;
     Uint64 paused_at;
     Uint64 clock_start;
 } PlaybackControls;
@@ -36,17 +37,22 @@ static bool wait_for_frame(PlaybackControls *controls, SDL_JoystickID controller
                         controls->paused_at = now;
                     }
                     controls->paused = !controls->paused;
+                } else if (event.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_LEFT ||
+                           event.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {
+                    controls->seek_seconds =
+                        event.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_LEFT ? -10 : 10;
                 }
             }
         }
-        if (!controls->paused && SDL_GetTicks64() >= controls->clock_start + offset) {
+        if (controls->seek_seconds ||
+            (!controls->paused && SDL_GetTicks64() >= controls->clock_start + offset)) {
             break;
         }
         if (controls->playing) {
             SDL_Delay(5);
         }
     }
-    return controls->playing;
+    return controls->playing && !controls->seek_seconds;
 }
 
 static int next_frame(AVFormatContext *media, AVCodecContext *decoder, int stream,
@@ -130,7 +136,11 @@ bool play_video(SDL_Window *window, SDL_JoystickID controller, const char *path)
     const AVCodec *codec = NULL;
     PlaybackControls controls = { .playing = true };
 
-    int result = av_dict_set(&options, "protocol_whitelist", "file", 0);
+    const bool network = SDL_strncmp(path, "http://", 7) == 0;
+    int result = av_dict_set(&options, "protocol_whitelist", network ? "http,tcp" : "file", 0);
+    if (result >= 0 && network) {
+        result = av_dict_set(&options, "rw_timeout", "5000000", 0);
+    }
     if (result < 0) goto cleanup;
     result = avformat_open_input(&media, path, NULL, &options);
     if (result < 0) goto cleanup;
@@ -159,19 +169,58 @@ bool play_video(SDL_Window *window, SDL_JoystickID controller, const char *path)
     const int64_t frame_ms = rate.num > 0 && rate.den > 0
         ? av_rescale_q(1, av_inv_q(rate), (AVRational){1, 1000}) : 42;
     int64_t first_pts = AV_NOPTS_VALUE;
+    int64_t segment_start = AV_NOPTS_VALUE;
+    int64_t position = AV_NOPTS_VALUE;
+    int64_t seek_target = AV_NOPTS_VALUE;
     int64_t offset = 0;
     controls.clock_start = SDL_GetTicks64();
 
-    while (wait_for_frame(&controls, controller, 0) &&
-           (result = next_frame(media, decoder, stream, packet, frame)) >= 0) {
+    while (controls.playing) {
+        if (controls.seek_seconds) {
+            const int seconds = controls.seek_seconds;
+            controls.seek_seconds = 0;
+            if (position != AV_NOPTS_VALUE) {
+                const int64_t delta = av_rescale_q(seconds, (AVRational){1, 1}, video->time_base);
+                const int64_t target = SDL_max(first_pts, position + delta);
+                const int seek_result = av_seek_frame(media, stream, target, AVSEEK_FLAG_BACKWARD);
+                if (seek_result >= 0) {
+                    avcodec_flush_buffers(decoder);
+                    seek_target = target;
+                    position = target;
+                    segment_start = AV_NOPTS_VALUE;
+                    offset = 0;
+                    controls.clock_start = SDL_GetTicks64();
+                    if (controls.paused) {
+                        controls.paused_at = controls.clock_start;
+                    }
+                } else {
+                    SDL_Log("Video seek failed (%d).", seek_result);
+                }
+            }
+            continue;
+        }
+        if (!wait_for_frame(&controls, controller, 0)) {
+            continue;
+        }
+        result = next_frame(media, decoder, stream, packet, frame);
+        if (result < 0) {
+            break;
+        }
         if (frame->best_effort_timestamp != AV_NOPTS_VALUE) {
-            if (first_pts == AV_NOPTS_VALUE) first_pts = frame->best_effort_timestamp;
-            offset = av_rescale_q(frame->best_effort_timestamp, video->time_base,
-                                  (AVRational){1, 1000}) -
-                av_rescale_q(first_pts, video->time_base, (AVRational){1, 1000});
+            const int64_t pts = frame->best_effort_timestamp;
+            if (seek_target != AV_NOPTS_VALUE && pts < seek_target) {
+                continue;
+            }
+            seek_target = AV_NOPTS_VALUE;
+            if (first_pts == AV_NOPTS_VALUE) first_pts = pts;
+            if (segment_start == AV_NOPTS_VALUE) segment_start = pts;
+            offset = av_rescale_q(pts - segment_start, video->time_base, (AVRational){1, 1000});
         }
         if (!wait_for_frame(&controls, controller, (Uint64)SDL_max(offset, 0))) {
-            break;
+            continue;
+        }
+        if (frame->best_effort_timestamp != AV_NOPTS_VALUE) {
+            position = frame->best_effort_timestamp;
         }
         if (draw_frame(window, &image, &scaler, frame,
                        av_guess_sample_aspect_ratio(media, video, frame)) < 0) {

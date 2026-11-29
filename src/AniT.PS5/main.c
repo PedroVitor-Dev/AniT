@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include <stdbool.h>
+#include "network.h"
 #include "player.h"
 #include "storage.h"
 
@@ -18,7 +19,9 @@ static SDL_GameController *open_controller(void)
     return NULL;
 }
 
-static int draw(SDL_Window *window, bool connected, int selected, const StorageResult results[2])
+enum Source { USB_SOURCE, INTERNAL_SOURCE, LAN_SOURCE, SOURCE_COUNT };
+
+static int draw(SDL_Window *window, bool connected, int selected, const StorageResult results[SOURCE_COUNT])
 {
     SDL_Surface *surface = SDL_GetWindowSurface(window);
     if (!surface) {
@@ -40,8 +43,8 @@ static int draw(SDL_Window *window, bool connected, int selected, const StorageR
         return -1;
     }
 
-    for (int index = 0; index < 2; ++index) {
-        SDL_Rect card = { width * (1 + 3 * index) / 8, height / 3, width / 3, height / 3 };
+    for (int index = 0; index < SOURCE_COUNT; ++index) {
+        SDL_Rect card = { width * (2 + 5 * index) / 18, height / 3, width * 2 / 9, height / 3 };
         if (SDL_FillRect(surface, &card, index == selected ? accent : inactive) < 0) {
             return -1;
         }
@@ -82,7 +85,7 @@ int main(void)
 
     SDL_GameController *controller = open_controller();
     bool running = true;
-    StorageResult results[2] = { STORAGE_UNTESTED, STORAGE_UNTESTED };
+    StorageResult results[SOURCE_COUNT] = { STORAGE_UNTESTED };
     int selected = 0;
     int result = 0;
 
@@ -103,13 +106,17 @@ int main(void)
                 switch (event.cbutton.button) {
                 case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
                 case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
-                    selected = event.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
+                    selected = event.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT
+                        ? SDL_min(selected + 1, SOURCE_COUNT - 1) : SDL_max(selected - 1, 0);
                     break;
                 case SDL_CONTROLLER_BUTTON_A:
                 {
                     char episode[PATH_MAX];
-                    results[selected] = selected == 0
-                        ? probe_usb_storage(episode) : probe_internal_storage(episode);
+                    switch (selected) {
+                    case USB_SOURCE: results[selected] = probe_usb_storage(episode); break;
+                    case INTERNAL_SOURCE: results[selected] = probe_internal_storage(episode); break;
+                    case LAN_SOURCE: results[selected] = find_network_episode(episode); break;
+                    }
                     if (results[selected] == STORAGE_READABLE_EPISODE) {
                         running = play_video(window, event.cbutton.which, episode);
                         if (!SDL_GameControllerGetAttached(controller)) {

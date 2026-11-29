@@ -10,9 +10,9 @@ if [[ ! -x "$sdk_bin/prospero-clang" || ! -x "$sdk_bin/prospero-pkg-config" ]]; 
     printf '%s\n' 'Toolchain Prospero não encontrado no SDK indicado.' >&2
     exit 1
 fi
-packages=( 'sdl2 >= 2.0.18' libavformat libavcodec libswscale libavutil )
+packages=( 'sdl2 >= 2.0.18' libavformat libavcodec libswscale libavutil jansson )
 if ! "$sdk_bin/prospero-pkg-config" --exists "${packages[@]}"; then
-    printf '%s\n' 'Instale SDL2 e FFmpeg para PS5 no SDK indicado.' >&2
+    printf '%s\n' 'Instale SDL2, FFmpeg e Jansson para PS5 no SDK indicado.' >&2
     exit 1
 fi
 
@@ -21,5 +21,5 @@ read -r -a library_arguments <<< "$library_flags"
 mkdir -p -- "$output_dir"
 "$sdk_bin/prospero-clang" -std=c11 -Wall -Wextra -Werror -O2 \
     -o "$output_dir/anit-ps5.elf" "$source_dir/main.c" "$source_dir/storage.c" \
-    "$source_dir/player.c" "${library_arguments[@]}"
+    "$source_dir/player.c" "$source_dir/network.c" "${library_arguments[@]}"
 printf '%s\n' "$output_dir/anit-ps5.elf"
