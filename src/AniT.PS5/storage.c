@@ -43,7 +43,7 @@ static int read_episode_sample(int directory, const char *name)
     return readable;
 }
 
-static StorageResult probe_folder(const char *path)
+static StorageResult probe_folder(const char *path, char episode[PATH_MAX])
 {
     DIR *directory = opendir(path);
     if (!directory) {
@@ -68,7 +68,11 @@ static StorageResult probe_folder(const char *path)
             break;
         }
         if (is_video(entry->d_name) && read_episode_sample(directory_fd, entry->d_name)) {
-            fprintf(stderr, "%s/%s: read OK\n", path, entry->d_name);
+            const int length = snprintf(episode, PATH_MAX, "%s/%s", path, entry->d_name);
+            if (length < 0 || length >= PATH_MAX) {
+                continue;
+            }
+            fprintf(stderr, "%s: read OK\n", episode);
             result = STORAGE_READABLE_EPISODE;
             break;
         }
@@ -78,14 +82,14 @@ static StorageResult probe_folder(const char *path)
     return result;
 }
 
-StorageResult probe_usb_storage(void)
+StorageResult probe_usb_storage(char episode[PATH_MAX])
 {
     static const char *const folders[] = {
         "/mnt/usb0/AniT", "/mnt/usb1/AniT", "/mnt/usb2/AniT", "/mnt/usb3/AniT"
     };
     StorageResult best_result = STORAGE_INACCESSIBLE;
     for (size_t index = 0; index < sizeof folders / sizeof folders[0]; ++index) {
-        const StorageResult result = probe_folder(folders[index]);
+        const StorageResult result = probe_folder(folders[index], episode);
         if (result == STORAGE_READABLE_EPISODE) {
             return result;
         }
@@ -96,7 +100,7 @@ StorageResult probe_usb_storage(void)
     return best_result;
 }
 
-StorageResult probe_internal_storage(void)
+StorageResult probe_internal_storage(char episode[PATH_MAX])
 {
-    return probe_folder("/data/AniT/episodes");
+    return probe_folder("/data/AniT/episodes", episode);
 }

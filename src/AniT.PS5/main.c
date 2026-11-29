@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include <stdbool.h>
+#include "player.h"
 #include "storage.h"
 
 static SDL_GameController *open_controller(void)
@@ -105,8 +106,19 @@ int main(void)
                     selected = event.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
                     break;
                 case SDL_CONTROLLER_BUTTON_A:
-                    results[selected] = selected == 0 ? probe_usb_storage() : probe_internal_storage();
+                {
+                    char episode[PATH_MAX];
+                    results[selected] = selected == 0
+                        ? probe_usb_storage(episode) : probe_internal_storage(episode);
+                    if (results[selected] == STORAGE_READABLE_EPISODE) {
+                        running = play_video(window, event.cbutton.which, episode);
+                        if (!SDL_GameControllerGetAttached(controller)) {
+                            SDL_GameControllerClose(controller);
+                            controller = open_controller();
+                        }
+                    }
                     break;
+                }
                 case SDL_CONTROLLER_BUTTON_B:
                     running = false;
                     break;
