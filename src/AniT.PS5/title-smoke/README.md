@@ -17,7 +17,7 @@ O título usa a estrutura abaixo. O identificador é provisório e deve estar
 livre no console de teste.
 
 ```text
-PPSA93609/
+PPSA93610/
   eboot.bin
   sce_module/
     libc.prx
@@ -30,8 +30,8 @@ O pacote usa o `libc.prx` gerado do código-fonte aberto e verificado pelo
 SHA-256 publicado pelos autores. A abertura do protótipo no firmware
 13.60 ainda precisa ser validada.
 
-Extraia o ZIP e copie a pasta `PPSA93609` para `/data/homebrew/` no
-ambiente homebrew já configurado. Abra **AniT - Teste de controle v2** pelo
+Extraia o ZIP e copie a pasta `PPSA93610` para `/data/homebrew/` no
+ambiente homebrew já configurado. Abra **AniT - Teste de controle v3** pelo
 ícone. Confirme se aparecem a notificação de abertura e a confirmação
 depois de pressionar **X**.
 
@@ -48,6 +48,16 @@ O quadro `0x40016b` corresponde ao retorno da chamada de `main` no
 startup. O painel não identifica o destino indireto que ficou nulo.
 A troca de GOT para PLT no código do teste não resolveu a falha.
 
-Antes de gerar outra revisão para execução no console, identifique a
-importação ou etapa de inicialização que falhou. Use um log existente
-da tentativa, se disponível. O ZIP v2 não é um build funcional no 13.60.
+Os registros do [Nuvio no 13.60](https://github.com/bilawalriaz/nuvio-ps5-homebrew/blob/main/docs/VALIDATION.md)
+documentam uma falha de abertura quando o linker selecionou
+`libkernel_web.prx` e a recuperação ao carregar `libkernel.prx`. O Nuvio
+registra no console o mesmo SHA-256 do runtime aberto usado no AniT.
+A documentação do [PS5 Homebrew UI](https://github.com/abhi245y/ps5-homebrew-ui/tree/7cf1fcd)
+registra seus próprios testes em 6.02 e 12.70.
+
+A inspeção do executável v2 encontrou `libkernel_web.prx`. Ao montar a
+lista de stubs no link do título, use `libkernel.so` e exclua os candidatos
+`libkernel_web.so`, `libkernel_sys.so` e `libkernel_stub_weak.so`. Na v3,
+o ELF de título final contém `libkernel.prx` e o contêiner passou na
+verificação de integridade. A correspondência com a falha encontrada pelo
+Nuvio é uma hipótese para o AniT até o teste da v3 no console.
