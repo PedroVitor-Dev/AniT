@@ -118,3 +118,17 @@ player completo. Seu título usa PS5_Vulkan, compila FFmpeg e libVLC para
 o alvo e oferece reprodução local, rede e controle ou envio pelo navegador.
 Esse pipeline serve para comparar o empacotamento e os problemas de link
 do player completo. O teste de tela atual usa a saída de vídeo da SDL2.
+
+
+### Referência do MPC-HC para PS5
+
+O [MediaPlayerClassicPS5](https://github.com/MisterTemaki/MediaPlayerClassicPS5)
+usa FFmpeg 7.1.5 compilado para PS5 e oferece dois caminhos de vídeo: renderização
+por software e Vulkan/RADV. O projeto registra no firmware 13.60 a abertura da
+saída Vulkan e a decodificação por hardware de H.264 e HEVC Main10 em 4K.
+Também registra o estado das importações e a inicialização do vídeo em `boot.log`.
+
+Para o AniT, a referência imediata é o caminho de software e seu diagnóstico
+de vídeo. Depois de confirmar a apresentação de quadros, use o build de FFmpeg
+para título nativo como referência para testar MP4/H.264 e MKV. O caminho
+Vulkan e a decodificação por hardware entram após essa validação.
