@@ -28,6 +28,34 @@ public enum SettingsSection
 
 public partial class SystemSettingsWindow : Window
 {
+    private static System.Diagnostics.Process? ps5Server;
+
+    private void ShareWithPs5_Click(object sender, RoutedEventArgs e)
+    {
+        if (ps5Server is { HasExited: false })
+        {
+            SaveStatusText.Text = "O servidor do PS5 já está aberto.";
+            return;
+        }
+
+        var picker = new OpenFolderDialog { Title = "Compartilhar episódios com o PS5" };
+        if (picker.ShowDialog(this) != true) return;
+        var script = Path.Combine(AppContext.BaseDirectory, "PS5", "lan-server.mjs");
+        var start = new System.Diagnostics.ProcessStartInfo("node.exe") { UseShellExecute = false };
+        foreach (var argument in new[] { script, picker.FolderName, "auto", "8765", "--discover" })
+            start.ArgumentList.Add(argument);
+        try
+        {
+            ps5Server?.Dispose();
+            ps5Server = null;
+            ps5Server = System.Diagnostics.Process.Start(start);
+            SaveStatusText.Text = "Confira a janela do servidor e selecione Rede local no PS5.";
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            SaveStatusText.Text = $"Não foi possível iniciar o Node.js. {ex.Message}";
+        }
+    }
     public ObservableCollection<SystemImageSourceItem> ImageSources { get; } = [];
     public ObservableCollection<PageMascotSettingItem> PageMascots { get; } = [];
     public ObservableCollection<HomeSectionSettingItem> HomeSections { get; } = [];

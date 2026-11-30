@@ -2,11 +2,15 @@ import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { readFile, readdir, realpath, lstat } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { createSocket } from 'node:dgram';
+import { networkInterfaces } from 'node:os';
 import { isIPv4 } from 'node:net';
 import { extname, isAbsolute, join, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
-const [directory, host, port = '8765'] = process.argv.slice(2);
+const [directory, bindAddress, port = '8765'] = process.argv.slice(2);
+const host = bindAddress === 'auto' ? Object.values(networkInterfaces()).flat()
+    .find(n => n.family === 'IPv4' && !n.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(n.address))?.address : bindAddress;
 if (!directory || !isIPv4(host) || host === '0.0.0.0' ||
     !/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
     console.error('Uso: node lan-server.mjs <pasta de episódios> <IPv4 do PC> [porta]');
@@ -57,6 +61,35 @@ const catalog = JSON.stringify({
 const page = await readFile(new URL('./lan-browser.html', import.meta.url));
 let command = null;
 let sequence = 0;
+const sharedStreams = new Map();
+const streamKeys = new Map();
+
+// Discovery shares the currently selected stream on the chosen LAN interface.
+function startDiscovery() {
+    const nic = Object.values(networkInterfaces()).flat().find(n => n.address === host);
+    if (!nic) throw new Error('Interface LAN não encontrada.');
+    const ipv4 = ip => ip.split('.').reduce((v, octet) => (v << 8) | Number(octet), 0);
+    const network = ipv4(host) & ipv4(nic.netmask);
+    const discovery = createSocket('udp4');
+    discovery.on('error', error => {
+        console.error('Descoberta UDP indisponível:', error.message);
+        discovery.close();
+    });
+    discovery.on('message', (data, peer) => {
+        if (data.length !== 15 || data.toString() !== 'AniT discover 1' ||
+            (ipv4(peer.address) & ipv4(nic.netmask)) !== network) return;
+        const index = command?.index ?? episodes.findIndex(e => e.type === 'video/mp4');
+        if (index < 0) return;
+        let key = streamKeys.get(index);
+        if (!key) {
+            key = randomBytes(24).toString('hex');
+            streamKeys.set(index, key);
+            sharedStreams.set(`/${key}/media/0`, episodes[index]);
+        }
+        discovery.send(`AniT/1 ${port} ${key} 0`, peer.port, peer.address);
+    });
+    discovery.bind(48765);
+}
 
 async function serve(request, response) {
     response.setHeader('Cache-Control', 'no-store');
@@ -102,7 +135,7 @@ async function serve(request, response) {
 
     const prefix = accessPath + '/media/';
     const id = request.url.startsWith(prefix) ? request.url.slice(prefix.length) : '';
-    const episode = /^(0|[1-9]\d*)$/.test(id) ? episodes[Number(id)] : undefined;
+    const episode = sharedStreams.get(request.url) ?? (/^(0|[1-9]\d*)$/.test(id) ? episodes[Number(id)] : undefined);
     if (!episode) {
         response.writeHead(404).end();
         return;
@@ -153,6 +186,7 @@ createServer((request, response) => {
         response.writeHead(error.code === 'ENOENT' ? 404 : 500).end();
     });
 }).listen(Number(port), host, () => {
+    if (process.argv.includes('--discover')) startDiscovery();
     console.log(`Catálogo (${episodes.length} episódios): ${origin}${accessPath}/catalog`);
     console.log(`Assistir na TV: ${origin}${accessPath}/watch`);
     console.log(`Controle no PC: ${origin}${accessPath}/remote`);
