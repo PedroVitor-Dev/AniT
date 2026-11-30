@@ -132,3 +132,12 @@ Para o AniT, a referência imediata é o caminho de software e seu diagnóstico
 de vídeo. Depois de confirmar a apresentação de quadros, use o build de FFmpeg
 para título nativo como referência para testar MP4/H.264 e MKV. O caminho
 Vulkan e a decodificação por hardware entram após essa validação.
+
+### Revisão de tela PPSA93615
+
+No firmware 13.60, a v3 abriu a janela e informou `obter superficie: Out of memory`.
+O backend PacBrew cria uma superfície para o display e outra para a janela.
+A v4 usa um buffer estático de 1920 × 1080 para os pixels da janela única.
+Acrescente `--wrap=SDL_CreateRGBSurfaceWithFormat_REAL` às opções de link
+da v3. O teste no console deve mostrar os três cartões, mudar a seleção
+com o direcional, marcar em verde com X e sair com Círculo.

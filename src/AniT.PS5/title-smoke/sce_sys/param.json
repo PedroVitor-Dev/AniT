@@ -2,15 +2,15 @@
   "ageLevel": { "default": 0 },
   "applicationCategoryType": 0,
   "applicationDrmType": "free",
-  "conceptId": "93614",
-  "contentId": "IV0000-PPSA93614_00-ANITDISPLAY00003",
-  "contentVersion": "01.000.006",
+  "conceptId": "93615",
+  "contentId": "IV0000-PPSA93615_00-ANITDISPLAY00004",
+  "contentVersion": "01.000.007",
   "gameIntent": { "permittedIntents": [{ "intentType": "launchActivity" }] },
   "localizedParameters": {
     "defaultLanguage": "en-US",
-    "en-US": { "titleName": "AniT Display Test v3" },
-    "pt-BR": { "titleName": "AniT - Teste de tela v3" }
+    "en-US": { "titleName": "AniT Display Test v4" },
+    "pt-BR": { "titleName": "AniT - Teste de tela v4" }
   },
   "masterVersion": "01.00",
-  "titleId": "PPSA93614"
+  "titleId": "PPSA93615"
 }

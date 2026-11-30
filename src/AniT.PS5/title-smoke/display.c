@@ -47,6 +47,27 @@ int __wrap_PS5_Keyboard_PumpEvents(void)
     return 0;
 }
 
+/* PacBrew creates another ABGR surface for the single software window
+ * after allocating its display surface. Keep those pixels in title storage. */
+static _Alignas(64) Uint32 window_pixels[1080][1920];
+
+extern SDL_Surface *__real_SDL_CreateRGBSurfaceWithFormat_REAL(
+    Uint32 flags, int w, int h, int depth, Uint32 format);
+
+SDL_Surface *__wrap_SDL_CreateRGBSurfaceWithFormat_REAL(
+    Uint32 flags, int w, int h, int depth, Uint32 format)
+{
+    if (flags == 0 && depth == 0 && format == SDL_PIXELFORMAT_ABGR8888) {
+        if (w <= 0 || h <= 0 || w > 1920 || h > 1080) {
+            SDL_SetError("dimensoes da janela: %dx%d", w, h);
+            return NULL;
+        }
+        return SDL_CreateRGBSurfaceWithFormatFrom(window_pixels, w, h, 32,
+                                                  sizeof window_pixels[0], format);
+    }
+    return __real_SDL_CreateRGBSurfaceWithFormat_REAL(flags, w, h, depth, format);
+}
+
 int anit_display_open(SDL_Window **window)
 {
     SDL_SetMainReady();
