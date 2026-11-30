@@ -66,5 +66,15 @@ No PS5 13.60, a v3 abriu e confirmou o botão X. O `SIGSYS` posterior
 aponta para `0x40017c`, o retorno da chamada a `exit` no CRT.
 A v4 intercepta o retorno de `main` e pede ao sistema para fechar o
 título via `sceSystemServiceLoadExec("exit", ...)`. Se o pedido retornar,
-o app orienta a saída pelo botão PS e aguarda. Falta testar o fechamento
-no console.
+o app orienta a saída pelo botão PS e aguarda.
+
+### Validação da v4 no PS5 13.60
+
+O teste em console confirmou que o `PPSA93611` abre pelo ícone, exibe a
+notificação de inicialização, reconhece **X** no DualSense e retorna ao menu
+sem a tela de erro. A captura final mostra a notificação de confirmação já
+no menu. Esse resultado cobre a abertura, o controle e a saída do título.
+A interface gráfica, os arquivos locais e a reprodução ainda não foram
+validados no pacote nativo.
+
+SHA-256 do ZIP testado: `c30786b923f3996b55344a66fcc2ebca309a2664768e0ecea90660f78ec977a4`.
