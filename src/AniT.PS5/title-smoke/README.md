@@ -17,7 +17,7 @@ O título usa a estrutura abaixo. O identificador é provisório e deve estar
 livre no console de teste.
 
 ```text
-PPSA93610/
+PPSA93611/
   eboot.bin
   sce_module/
     libc.prx
@@ -30,8 +30,8 @@ O pacote usa o `libc.prx` gerado do código-fonte aberto e verificado pelo
 SHA-256 publicado pelos autores. A abertura do protótipo no firmware
 13.60 ainda precisa ser validada.
 
-Extraia o ZIP e copie a pasta `PPSA93610` para `/data/homebrew/` no
-ambiente homebrew já configurado. Abra **AniT - Teste de controle v3** pelo
+Extraia o ZIP e copie a pasta `PPSA93611` para `/data/homebrew/` no
+ambiente homebrew já configurado. Abra **AniT - Teste de controle v4** pelo
 ícone. Confirme se aparecem a notificação de abertura e a confirmação
 depois de pressionar **X**.
 
@@ -60,4 +60,11 @@ lista de stubs no link do título, use `libkernel.so` e exclua os candidatos
 `libkernel_web.so`, `libkernel_sys.so` e `libkernel_stub_weak.so`. Na v3,
 o ELF de título final contém `libkernel.prx` e o contêiner passou na
 verificação de integridade. A correspondência com a falha encontrada pelo
-Nuvio é uma hipótese para o AniT até o teste da v3 no console.
+Nuvio orientou a revisão.
+
+No PS5 13.60, a v3 abriu e confirmou o botão X. O `SIGSYS` posterior
+aponta para `0x40017c`, o retorno da chamada a `exit` no CRT.
+A v4 intercepta o retorno de `main` e pede ao sistema para fechar o
+título via `sceSystemServiceLoadExec("exit", ...)`. Se o pedido retornar,
+o app orienta a saída pelo botão PS e aguarda. Falta testar o fechamento
+no console.

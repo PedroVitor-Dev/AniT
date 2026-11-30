@@ -8,6 +8,7 @@ extern int scePadReadState(int handle, void *state);
 extern int scePadClose(int handle);
 extern int sceKernelSendNotificationRequest(int device, void *request, int size, int flags);
 extern int sceKernelUsleep(unsigned int microseconds);
+extern int sceSystemServiceLoadExec(const char *path, const char **arguments);
 
 enum {
     PAD_CIRCLE = 0x2000,
@@ -25,6 +26,17 @@ static void notify(const char *message)
         request[45 + i] = (unsigned char)message[i];
     }
     sceKernelSendNotificationRequest(0, request, sizeof request, 0);
+}
+
+/* The title CRT calls this hook before its generic libc exit. */
+_Noreturn void catchReturnFromMain(int status)
+{
+    (void)status;
+    sceSystemServiceLoadExec("exit", 0);
+    notify("AniT: feche o teste pelo botao PS.");
+    for (;;) {
+        sceKernelUsleep(100000);
+    }
 }
 
 int main(void)
