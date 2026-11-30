@@ -13,7 +13,7 @@ typedef SOCKET Socket;
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <poll.h>
-#include <fcntl.h>
+
 #include <unistd.h>
 typedef int Socket;
 #define BAD (-1)
@@ -58,18 +58,30 @@ static int ready(Socket fd, int writing, int milliseconds)
 
 static Socket connect_pc(void)
 {
-    Socket fd = socket(AF_INET, SOCK_STREAM, 0);
+    int type = SOCK_STREAM;
+#ifndef _WIN32
+    type |= SOCK_NONBLOCK;
+#endif
+    Socket fd = socket(AF_INET, type, 0);
     if (fd == BAD) { tcp_error("Abrir socket TCP", socket_error()); return BAD; }
 #ifdef _WIN32
     unsigned long mode = 1;
-    int rc = ioctlsocket(fd, FIONBIO, &mode);
-#else
-    int rc = fcntl(fd, F_SETFL, O_NONBLOCK);
+    if (ioctlsocket(fd, FIONBIO, &mode) < 0) {
+        tcp_error("Configurar socket TCP", socket_error());
+        close_socket(fd);
+        return BAD;
+    }
 #endif
     int error = 0;
     socklen_t len = sizeof error;
-    if (rc < 0) tcp_error("Configurar socket TCP", socket_error());
-    else if (connect(fd, (struct sockaddr *)&peer, sizeof peer) == 0) return fd;
+    if (connect(fd, (struct sockaddr *)&peer, sizeof peer) == 0) return fd;
+    int status = socket_error();
+#ifdef _WIN32
+    int pending = status == WSAEWOULDBLOCK || status == WSAEINPROGRESS;
+#else
+    int pending = status == EINPROGRESS || status == EWOULDBLOCK;
+#endif
+    if (!pending) tcp_error("Conectar ao PC", status);
     else if (!ready(fd, 1, 4000)) tcp_error("Conexao TCP sem resposta em 4s", 0);
     else if (getsockopt(fd, SOL_SOCKET, SO_ERROR, (void *)&error, &len) < 0)
         tcp_error("Verificar conexao TCP", socket_error());
