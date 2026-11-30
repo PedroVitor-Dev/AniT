@@ -39,7 +39,19 @@ foreach ($unit in (Get-ChildItem "$H264Checkout/src" -Filter '*.c')) {
 }
 & $clang @target -DNDEBUG -DANIT_PS5 "-I$H264Checkout/src" "-I$MiniMp4Checkout" -c "$src/movie.c" -o "$base/movie.o"
 Check
-$asm = ".section .rodata" + [char]10 + ".global anit_menu_start, anit_menu_end" + [char]10 + "anit_menu_start:" + [char]10 + ".incbin " + [char]34 + "$src/menu.bmp" + [char]34 + [char]10 + "anit_menu_end:"
+# The menu is a 24-bit uncompressed Windows BMP. Embed top-down rows so SDL
+# can wrap its read-only pixels without allocating a second 1080p image.
+$bmp = [IO.File]::ReadAllBytes("$src/menu.bmp")
+$offset = [BitConverter]::ToInt32($bmp,10)
+if ($bmp.Length -lt 54 -or $bmp[0] -ne 66 -or $bmp[1] -ne 77 -or
+    [BitConverter]::ToInt32($bmp,18) -ne 1920 -or [BitConverter]::ToInt32($bmp,22) -ne 1080 -or
+    [BitConverter]::ToUInt16($bmp,28) -ne 24 -or [BitConverter]::ToInt32($bmp,30) -ne 0 -or
+    $offset -lt 54 -or $bmp.Length - $offset -lt 1920*1080*3) { throw 'Expected 1080p BGR24 menu' }
+$rows = [IO.File]::Create("$base/menu.bgr")
+try {
+    for ($y = 1079; $y -ge 0; $y--) { $rows.Write($bmp, $offset + $y * 5760, 5760) }
+} finally { $rows.Dispose() }
+$asm = ".section .rodata" + [char]10 + ".global anit_menu_start, anit_menu_end" + [char]10 + "anit_menu_start:" + [char]10 + ".incbin " + [char]34 + "$base/menu.bgr" + [char]34 + [char]10 + "anit_menu_end:"
 [IO.File]::WriteAllText("$base/menu.S",$asm)
 & $clang @target -c "$base/menu.S" -o "$base/menu.o"
 Check

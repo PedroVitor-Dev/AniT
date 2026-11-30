@@ -100,15 +100,14 @@ int anit_display_draw(SDL_Window *window, int selected)
     SDL_Surface *surface = SDL_GetWindowSurface(window);
     if (!surface) return failed("obter superficie");
     if (!menu) {
-        SDL_RWops *data = SDL_RWFromConstMem(anit_menu_start, (int)(anit_menu_end - anit_menu_start));
-        if (!data) return failed("ler menu");
-        SDL_Surface *bmp = SDL_LoadBMP_RW(data, 1);
-        if (!bmp) return failed("abrir menu");
-        menu = SDL_ConvertSurface(bmp, surface->format, 0);
-        SDL_FreeSurface(bmp);
+        menu = SDL_CreateRGBSurfaceWithFormatFrom((void *)anit_menu_start, 1920, 1080,
+                                                  24, 1920 * 3, SDL_PIXELFORMAT_BGR24);
         if (!menu) return failed("preparar menu");
     }
-    if (SDL_BlitScaled(menu, NULL, surface, NULL) < 0) return failed("desenhar menu");
+    int result = menu->w == surface->w && menu->h == surface->h
+        ? SDL_BlitSurface(menu, NULL, surface, NULL)
+        : SDL_BlitScaled(menu, NULL, surface, NULL);
+    if (result < 0) return failed("desenhar menu");
     SDL_Rect marker = {(56 + 286 * selected) * surface->w / 960, 352 * surface->h / 540,
                        268 * surface->w / 960, 7 * surface->h / 540};
     SDL_FillRect(surface, &marker, SDL_MapRGB(surface->format, 72, 188, 255));

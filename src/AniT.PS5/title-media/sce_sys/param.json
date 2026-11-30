@@ -2,15 +2,15 @@
   "ageLevel": { "default": 0 },
   "applicationCategoryType": 0,
   "applicationDrmType": "free",
-  "conceptId": "93616",
-  "contentId": "IV0000-PPSA93616_00-ANITMEDIA0000001",
-  "contentVersion": "01.000.008",
+  "conceptId": "93617",
+  "contentId": "IV0000-PPSA93617_00-ANITMEDIA0000001",
+  "contentVersion": "01.000.009",
   "gameIntent": { "permittedIntents": [{ "intentType": "launchActivity" }] },
   "localizedParameters": {
     "defaultLanguage": "en-US",
-    "en-US": { "titleName": "AniT Media Player" },
-    "pt-BR": { "titleName": "AniT - Player de episódios" }
+    "en-US": { "titleName": "AniT Media Player HD" },
+    "pt-BR": { "titleName": "AniT - Player de episódios HD" }
   },
   "masterVersion": "01.00",
-  "titleId": "PPSA93616"
+  "titleId": "PPSA93617"
 }
