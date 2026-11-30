@@ -1,5 +1,10 @@
 #include <stdint.h>
 
+typedef struct SDL_Window SDL_Window;
+int anit_display_open(SDL_Window **window);
+int anit_display_draw(SDL_Window *window, int selected, int confirmed);
+void anit_display_close(SDL_Window *window);
+
 extern int sceUserServiceInitialize(void *parameters);
 extern int sceUserServiceGetInitialUser(int *user_id);
 extern int scePadInit(void);
@@ -11,6 +16,8 @@ extern int sceKernelUsleep(unsigned int microseconds);
 extern int sceSystemServiceLoadExec(const char *path, const char **arguments);
 
 enum {
+    PAD_RIGHT = 0x20,
+    PAD_LEFT = 0x80,
     PAD_CIRCLE = 0x2000,
     PAD_CROSS = 0x4000
 };
@@ -54,9 +61,23 @@ int main(void)
         return 1;
     }
 
-    notify("AniT: pressione X para confirmar ou Circulo para sair.");
+    SDL_Window *window = 0;
+    if (anit_display_open(&window) < 0) {
+        notify("AniT: falha ao abrir a tela.");
+        scePadClose(pad);
+        return 1;
+    }
+    notify("AniT: direcional move, X confirma e Circulo sai.");
+    int choice = 0;
+    int confirmed = 0;
+    int dirty = 1;
     uint32_t previous = 0;
-    for (int frame = 0; frame < 625; ++frame) {
+    for (int frame = 0; frame < 3750; ++frame) {
+        if (dirty && anit_display_draw(window, choice, confirmed) < 0) {
+            notify("AniT: falha ao exibir a imagem.");
+            break;
+        }
+        dirty = 0;
         uint32_t state[256];
         if (scePadReadState(pad, state) >= 0 && !(state[0] & UINT32_C(0x80000000))) {
             const uint32_t pressed = state[0] & ~previous;
@@ -64,13 +85,19 @@ int main(void)
                 break;
             }
             if (pressed & PAD_CROSS) {
-                notify("AniT: DualSense confirmado.");
-                break;
+                confirmed = 1;
+                dirty = 1;
+            }
+            if (pressed & (PAD_LEFT | PAD_RIGHT)) {
+                choice = (choice + ((pressed & PAD_RIGHT) ? 1 : 2)) % 3;
+                confirmed = 0;
+                dirty = 1;
             }
             previous = state[0];
         }
         sceKernelUsleep(16000);
     }
+    anit_display_close(window);
     scePadClose(pad);
     return 0;
 }

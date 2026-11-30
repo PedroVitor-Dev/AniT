@@ -78,3 +78,17 @@ A interface gráfica, os arquivos locais e a reprodução ainda não foram
 validados no pacote nativo.
 
 SHA-256 do ZIP testado: `c30786b923f3996b55344a66fcc2ebca309a2664768e0ecea90660f78ec977a4`.
+
+
+### Teste de tela PPSA93612
+
+O título apresenta três cartões. Use **Esquerda/Direita** para mudar o foco,
+**X** para deixar o cartão selecionado verde e **Círculo** para voltar ao menu.
+O título encerra após cerca de um minuto se nenhum botão de saída for usado.
+Os cartões ainda não abrem bibliotecas ou vídeos. A abertura e a saída vistas
+no PPSA93611 são a referência. O teste de tela ainda aguarda execução no console.
+
+Para esta revisão, compile também `display.c` com SDL2 do PacBrew. Use as
+flags de `prospero-pkg-config --cflags --libs sdl2` e acrescente
+`--wrap=nl_langinfo --wrap=___mb_cur_max` na etapa de link do título.
+Mantenha o stub nativo `libkernel.so` e confira `libSceVideoOut.prx` no ELF.

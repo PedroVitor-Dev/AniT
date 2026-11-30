@@ -2,15 +2,15 @@
   "ageLevel": { "default": 0 },
   "applicationCategoryType": 0,
   "applicationDrmType": "free",
-  "conceptId": "93611",
-  "contentId": "IV0000-PPSA93611_00-ANITCONTROLLER04",
-  "contentVersion": "01.000.003",
+  "conceptId": "93612",
+  "contentId": "IV0000-PPSA93612_00-ANITDISPLAY00001",
+  "contentVersion": "01.000.004",
   "gameIntent": { "permittedIntents": [{ "intentType": "launchActivity" }] },
   "localizedParameters": {
     "defaultLanguage": "en-US",
-    "en-US": { "titleName": "AniT Controller Test v4" },
-    "pt-BR": { "titleName": "AniT - Teste de controle v4" }
+    "en-US": { "titleName": "AniT Display Test" },
+    "pt-BR": { "titleName": "AniT - Teste de tela" }
   },
   "masterVersion": "01.00",
-  "titleId": "PPSA93611"
+  "titleId": "PPSA93612"
 }
