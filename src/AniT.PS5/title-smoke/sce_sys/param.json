@@ -2,15 +2,15 @@
   "ageLevel": { "default": 0 },
   "applicationCategoryType": 0,
   "applicationDrmType": "free",
-  "conceptId": "93608",
-  "contentId": "IV0000-PPSA93608_00-ANITCONTROLLER01",
-  "contentVersion": "01.000.000",
+  "conceptId": "93609",
+  "contentId": "IV0000-PPSA93609_00-ANITCONTROLLER02",
+  "contentVersion": "01.000.001",
   "gameIntent": { "permittedIntents": [{ "intentType": "launchActivity" }] },
   "localizedParameters": {
     "defaultLanguage": "en-US",
-    "en-US": { "titleName": "AniT Controller Test" },
-    "pt-BR": { "titleName": "AniT - Teste de controle" }
+    "en-US": { "titleName": "AniT Controller Test v2" },
+    "pt-BR": { "titleName": "AniT - Teste de controle v2" }
   },
   "masterVersion": "01.00",
-  "titleId": "PPSA93608"
+  "titleId": "PPSA93609"
 }
