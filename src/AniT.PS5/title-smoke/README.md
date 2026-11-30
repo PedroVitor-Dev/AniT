@@ -39,3 +39,15 @@ O primeiro título, `PPSA93608`, foi registrado no PS5 13.60, mas o
 executável falhou na abertura com `SIGSEGV` em endereço zero. A revisão
 remove a chamada para ocultar a tela inicial e o uso de `memset` antes
 da primeira notificação. As chamadas de serviço do teste passam pela PLT.
+
+### Resultado da revisão no firmware 13.60
+
+O `PPSA93609` também chegou ao menu e falhou ao abrir, com `SIGSEGV`
+no processo `eboot.bin` (`RIP=0`, endereço da falha igual a zero).
+O quadro `0x40016b` corresponde ao retorno da chamada de `main` no
+startup. O painel não identifica o destino indireto que ficou nulo.
+A troca de GOT para PLT no código do teste não resolveu a falha.
+
+Antes de gerar outra revisão para execução no console, identifique a
+importação ou etapa de inicialização que falhou. Use um log existente
+da tentativa, se disponível. O ZIP v2 não é um build funcional no 13.60.
