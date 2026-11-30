@@ -1,0 +1,146 @@
+#include <stdint.h>
+#include "movie.h"
+
+typedef struct SDL_Window SDL_Window;
+int anit_display_open(SDL_Window **window);
+int anit_display_draw(SDL_Window *window, int selected);
+void anit_display_close(SDL_Window *window);
+const char *anit_display_error(void);
+
+extern int sceUserServiceInitialize(void *parameters);
+extern int sceUserServiceGetInitialUser(int *user_id);
+extern int scePadInit(void);
+extern int scePadOpen(int user_id, int type, int index, void *parameters);
+extern int scePadReadState(int handle, void *state);
+extern int scePadClose(int handle);
+extern int sceKernelSendNotificationRequest(int device, void *request, int size, int flags);
+extern int sceKernelUsleep(unsigned int microseconds);
+extern int sceSystemServiceLoadExec(const char *path, const char **arguments);
+
+enum {
+    PAD_RIGHT = 0x20,
+    PAD_LEFT = 0x80,
+    PAD_CIRCLE = 0x2000,
+    PAD_CROSS = 0x4000
+};
+
+static void notify(const char *message)
+{
+    unsigned char request[3120];
+    volatile unsigned char *bytes = request;
+    for (unsigned int i = 0; i < sizeof request; ++i) {
+        bytes[i] = 0;
+    }
+    for (unsigned int i = 0; message[i] && i < sizeof request - 46; ++i) {
+        request[45 + i] = (unsigned char)message[i];
+    }
+    sceKernelSendNotificationRequest(0, request, sizeof request, 0);
+}
+
+/* The title CRT calls this hook before its generic libc exit. */
+_Noreturn void catchReturnFromMain(int status)
+{
+    (void)status;
+    sceSystemServiceLoadExec("exit", 0);
+    notify("AniT: feche o teste pelo botao PS.");
+    for (;;) {
+        sceKernelUsleep(100000);
+    }
+}
+
+extern uint64_t sceKernelGetProcessTime(void);
+int anit_display_frame(SDL_Window *window, const MovieFrame *frame);
+
+static const char *open_choice(int choice)
+{
+    if (choice == 0) return movie_open("/app0/demo.mp4");
+    if (choice == 2) return movie_open("/data/AniT/episodio.mp4");
+    char path[] = "/mnt/usb0/AniT/episodio.mp4";
+    for (char port = '0'; port <= '3'; ++port) {
+        path[8] = port;
+        const char *error = movie_open(path);
+        if (!error || error != movie_unavailable) return error;
+    }
+    return "USB: procure AniT/episodio.mp4 no pendrive.";
+}
+
+int main(void)
+{
+    notify("AniT: aplicativo iniciado.");
+    int user_id;
+    sceUserServiceInitialize(0);
+    if (sceUserServiceGetInitialUser(&user_id) < 0 || scePadInit() < 0) {
+        notify("AniT: falha ao inicializar o DualSense.");
+        return 1;
+    }
+    const int pad = scePadOpen(user_id, 0, 0, 0);
+    if (pad < 0) {
+        notify("AniT: controle indisponivel.");
+        return 1;
+    }
+
+    SDL_Window *window = 0;
+    if (anit_display_open(&window) < 0) {
+        notify(anit_display_error());
+        scePadClose(pad);
+        return 1;
+    }
+    int choice = 0, playing = 0, paused = 0, dirty = 1;
+    uint64_t deadline = 0;
+    uint32_t previous = 0;
+    for (;;) {
+        if (dirty && anit_display_draw(window, choice) < 0) {
+            notify(anit_display_error());
+            break;
+        }
+        dirty = 0;
+        uint32_t state[256];
+        uint32_t pressed = 0;
+        if (scePadReadState(pad, state) >= 0 && !(state[0] & UINT32_C(0x80000000))) {
+            pressed = state[0] & ~previous;
+            previous = state[0];
+        }
+        if (pressed & PAD_CIRCLE) {
+            if (!playing) break;
+            movie_close();
+            playing = 0;
+            dirty = 1;
+            continue;
+        }
+        if (!playing && (pressed & (PAD_LEFT | PAD_RIGHT))) {
+            choice = (choice + ((pressed & PAD_RIGHT) ? 1 : 2)) % 3;
+            dirty = 1;
+        }
+        if (pressed & PAD_CROSS) {
+            if (playing) {
+                paused = !paused;
+                if (paused) notify("AniT: pausado. X para continuar.");
+            } else {
+                const char *error = open_choice(choice);
+                if (error) { notify(error); movie_close(); }
+                else { playing = 1; paused = 0; dirty = 0; }
+            }
+            deadline = sceKernelGetProcessTime();
+        }
+        if (playing && !paused && sceKernelGetProcessTime() >= deadline) {
+            int done;
+            MovieFrame frame;
+            const char *error = movie_next(&frame, &done);
+            if (!error && frame.pixels) {
+                if (anit_display_frame(window, &frame) < 0) error = anit_display_error();
+                deadline += (uint64_t)frame.duration_ms * 1000;
+            }
+            if (error || done) {
+                if (error) notify(error);
+                movie_close();
+                playing = 0;
+                dirty = 1;
+            }
+        }
+        sceKernelUsleep(playing && !paused ? 1000 : 12000);
+    }
+    movie_close();
+    anit_display_close(window);
+    scePadClose(pad);
+    return 0;
+}
