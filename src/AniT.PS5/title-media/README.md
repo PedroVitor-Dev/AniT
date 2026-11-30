@@ -31,3 +31,15 @@ Na revisão LAN v3, o cartão Armazenamento tenta abrir /data/AniT/episodio.mp4.
 Na revisão anterior, o PS5 descobriu o PC e retornou erro 13 em fcntl(F_SETFL) antes de connect. A LAN v4 solicita SOCK_NONBLOCK ao criar o socket com a API do SDK. A espera pela conexão pendente continua limitada a quatro segundos. O cartão Armazenamento abriu no console com o pendrive conectado; o teste sem pendrive ainda está pendente.
 
 **Teste no console — PPSA93621, PS5 13.60.** O usuário confirmou a reprodução pela rede local após restaurar AniT/episodio.mp4 na pasta compartilhada pelo servidor no PC. Com o arquivo ausente, o pedido de um byte retornava HTTP 404; após a restauração, retornou HTTP 206 e o teste no console funcionou com a mesma versão instalada. A reprodução pelo pendrive e pelo armazenamento interno também foi confirmada nos testes anteriores.
+
+## Interface do PPSA93622
+
+O menu em 1080p usa Segoe UI, a paleta do dashboard do AniT para Windows,
+a logo branca, Baki-pi e o ornamento do player. O direcional navega pelos
+quatro cartões em uma grade 2 × 2 e o contorno ciano ganha brilho ao mudar
+de seleção. Rede local é o foco inicial.
+
+Para regenerar a arte antes de compilar, execute Render-Menu.ps1 em
+PowerShell no Windows com -Assets apontando para a pasta assets na raiz do
+repositório. O script grava menu.bmp ao lado do código. A arte e o pacote
+foram conferidos no PC. A animação e a navegação aguardam teste no PS5.

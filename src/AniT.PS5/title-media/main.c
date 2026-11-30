@@ -4,7 +4,7 @@
 
 typedef struct SDL_Window SDL_Window;
 int anit_display_open(SDL_Window **window);
-int anit_display_draw(SDL_Window *window, int selected);
+int anit_display_draw(SDL_Window *window, int selected, unsigned glow);
 void anit_display_close(SDL_Window *window);
 const char *anit_display_error(void);
 
@@ -20,7 +20,7 @@ extern int sceSystemServiceLoadExec(const char *path, const char **arguments);
 
 enum {
     PAD_L1 = 0x400, PAD_R1 = 0x800, PAD_TRIANGLE = 0x1000,
-    PAD_RIGHT = 0x20,
+    PAD_UP = 0x10, PAD_RIGHT = 0x20, PAD_DOWN = 0x40,
     PAD_LEFT = 0x80,
     PAD_CIRCLE = 0x2000,
     PAD_CROSS = 0x4000
@@ -110,11 +110,18 @@ int main(void)
     int preview = 0, warned = 0;
     uint64_t next_save = 0;
     uint64_t deadline = 0;
+    uint64_t glow_start = sceKernelGetProcessTime();
+    unsigned previous_glow = 0;
     uint32_t previous = 0;
     for (;;) {
-        if (dirty && anit_display_draw(window, choice) < 0) {
-            notify(anit_display_error());
-            break;
+        if (!playing) {
+            const uint64_t elapsed = sceKernelGetProcessTime() - glow_start;
+            const unsigned glow = elapsed < 540000 ? 6 - (unsigned)(elapsed / 90000) : 0;
+            if ((dirty || glow != previous_glow) && anit_display_draw(window, choice, glow) < 0) {
+                notify(anit_display_error());
+                break;
+            }
+            previous_glow = glow;
         }
         dirty = 0;
         uint32_t state[256];
@@ -131,9 +138,17 @@ int main(void)
             dirty = 1;
             continue;
         }
-        if (!playing && (pressed & (PAD_LEFT | PAD_RIGHT))) {
-            choice = (choice + ((pressed & PAD_RIGHT) ? 1 : 3)) % 4;
-            dirty = 1;
+        if (!playing) {
+            int next = choice;
+            if (pressed & PAD_LEFT) next &= ~1;
+            if (pressed & PAD_RIGHT) next |= 1;
+            if (pressed & PAD_UP) next &= ~2;
+            if (pressed & PAD_DOWN) next |= 2;
+            if (next != choice) {
+                choice = next;
+                glow_start = sceKernelGetProcessTime();
+                dirty = 1;
+            }
         }
         if (pressed & PAD_CROSS) {
             if (playing) {
