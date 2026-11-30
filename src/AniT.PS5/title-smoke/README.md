@@ -141,3 +141,8 @@ A v4 usa um buffer estático de 1920 × 1080 para os pixels da janela única.
 Acrescente `--wrap=SDL_CreateRGBSurfaceWithFormat_REAL` às opções de link
 da v3. O teste no console deve mostrar os três cartões, mudar a seleção
 com o direcional, marcar em verde com X e sair com Círculo.
+
+**Resultado no PS5 13.60.** O PPSA93615 iniciou e exibiu os três cartões,
+com a seleção azul no cartão central. Esta versão serve de referência para
+o primeiro quadro da interface. A confirmação em verde com X e a saída com
+Círculo ainda aguardam validação nesta revisão.
