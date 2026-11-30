@@ -1,6 +1,7 @@
 #include "lan.h"
 #include <stdio.h>
 #include <string.h>
+#include <errno.h>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -11,7 +12,7 @@ typedef SOCKET Socket;
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
-#include <sys/select.h>
+#include <poll.h>
 #include <fcntl.h>
 #include <unistd.h>
 typedef int Socket;
@@ -23,22 +24,42 @@ static struct sockaddr_in peer;
 static char resource[96];
 static int64_t file_size;
 
+static char range_error[160];
+
+static void tcp_error(const char *step, int code)
+{
+    const unsigned char *ip = (const unsigned char *)&peer.sin_addr;
+    snprintf(range_error, sizeof range_error, "%.45s (%d) - %u.%u.%u.%u:%u",
+             step, code, ip[0], ip[1], ip[2], ip[3], (unsigned)ntohs(peer.sin_port));
+}
+
+static int socket_error(void)
+{
+#ifdef _WIN32
+    return WSAGetLastError();
+#else
+    return errno;
+#endif
+}
+
 static int ready(Socket fd, int writing, int milliseconds)
 {
-#ifndef _WIN32
-    if (fd < 0 || fd >= FD_SETSIZE) return 0;
-#endif
+#ifdef _WIN32
     fd_set set;
     FD_ZERO(&set);
     FD_SET(fd, &set);
     struct timeval timeout = {milliseconds / 1000, (milliseconds % 1000) * 1000};
-    return select((int)fd + 1, writing ? NULL : &set, writing ? &set : NULL, NULL, &timeout) == 1;
+    return select(0, writing ? NULL : &set, writing ? &set : NULL, NULL, &timeout) == 1;
+#else
+    struct pollfd item = {fd, writing ? POLLOUT : POLLIN, 0};
+    return poll(&item, 1, milliseconds) > 0 && (item.revents & (item.events | POLLERR | POLLHUP));
+#endif
 }
 
 static Socket connect_pc(void)
 {
     Socket fd = socket(AF_INET, SOCK_STREAM, 0);
-    if (fd == BAD) return BAD;
+    if (fd == BAD) { tcp_error("Abrir socket TCP", socket_error()); return BAD; }
 #ifdef _WIN32
     unsigned long mode = 1;
     int rc = ioctlsocket(fd, FIONBIO, &mode);
@@ -47,12 +68,15 @@ static Socket connect_pc(void)
 #endif
     int error = 0;
     socklen_t len = sizeof error;
-    if (rc < 0 || (connect(fd, (struct sockaddr *)&peer, sizeof peer) < 0 &&
-        (!ready(fd, 1, 1500) || getsockopt(fd, SOL_SOCKET, SO_ERROR, (void *)&error, &len) || error))) {
-        close_socket(fd);
-        return BAD;
-    }
-    return fd;
+    if (rc < 0) tcp_error("Configurar socket TCP", socket_error());
+    else if (connect(fd, (struct sockaddr *)&peer, sizeof peer) == 0) return fd;
+    else if (!ready(fd, 1, 4000)) tcp_error("Conexao TCP sem resposta em 4s", 0);
+    else if (getsockopt(fd, SOL_SOCKET, SO_ERROR, (void *)&error, &len) < 0)
+        tcp_error("Verificar conexao TCP", socket_error());
+    else if (error) tcp_error("Conectar ao PC", error);
+    else return fd;
+    close_socket(fd);
+    return BAD;
 }
 
 static int get_range(int64_t start, unsigned char *dest, size_t count, int64_t *total)
@@ -60,11 +84,11 @@ static int get_range(int64_t start, unsigned char *dest, size_t count, int64_t *
     Socket fd = connect_pc();
     if (fd == BAD) return 0;
     char buf[4096];
-    char ip[INET_ADDRSTRLEN];
-    if (!inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof ip)) { close_socket(fd); return 0; }
+    const unsigned char *ip = (const unsigned char *)&peer.sin_addr;
     long long last = start + (long long)count - 1;
-    int n = snprintf(buf, sizeof buf, "GET %s HTTP/1.1\r\nHost: %s:%u\r\nRange: bytes=%lld-%lld\r\nConnection: close\r\n\r\n",
-                     resource, ip, (unsigned)ntohs(peer.sin_port), (long long)start, last);
+    int n = snprintf(buf, sizeof buf, "GET %s HTTP/1.1\r\nHost: %u.%u.%u.%u:%u\r\nRange: bytes=%lld-%lld\r\nConnection: close\r\n\r\n",
+                     resource, ip[0], ip[1], ip[2], ip[3], (unsigned)ntohs(peer.sin_port), (long long)start, last);
+    tcp_error("Enviar pedido HTTP", 0);
     int sent = 0, ok = 0;
     while (sent < n && ready(fd, 1, 1500)) {
         int bytes = send(fd, buf + sent, n - sent, 0);
@@ -82,13 +106,38 @@ static int get_range(int64_t start, unsigned char *dest, size_t count, int64_t *
         end = strstr(buf, "\r\n\r\n");
         if (end) break;
     }
-    if (!end) goto finish;
+    if (!end) { tcp_error("Cabecalho HTTP incompleto", (int)used); goto finish; }
     *end = 0;
-    char *range = strstr(buf, "\r\nContent-Range: bytes ");
-    long long first, final, size;
-    if (strncmp(buf, "HTTP/1.1 206 ", 13) || !range ||
-        sscanf(range, "\r\nContent-Range: bytes %lld-%lld/%lld", &first, &final, &size) != 3 ||
-        first != start || final != last || size <= last || (*total && size != *total)) goto finish;
+    if (strncmp(buf, "HTTP/1.", 7) || strlen(buf) < 12 || strncmp(buf + 8, " 206", 4)) {
+        int status = 0;
+        sscanf(buf, "HTTP/%*u.%*u %d", &status);
+        tcp_error("PC respondeu HTTP", status);
+        goto finish;
+    }
+    long long first = -1, final = -1, size = -1;
+    char *line = strstr(buf, "\r\n");
+    while (line) {
+        line += 2;
+        const char name[] = "content-range:";
+        size_t i = 0;
+        while (i < sizeof name - 1) {
+            char c = line[i];
+            if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+            if (c != name[i]) break;
+            ++i;
+        }
+        if (i == sizeof name - 1) {
+            if (sscanf(line + i, " bytes %lld-%lld/%lld", &first, &final, &size) != 3)
+                size = -1;
+            break;
+        }
+        line = strstr(line, "\r\n");
+    }
+    if (first != start || final != last || size <= last || (*total && size != *total)) {
+        tcp_error("Content-Range invalido", 206);
+        goto finish;
+    }
+    tcp_error("Corpo HTTP incompleto", 206);
     size_t received = used - (size_t)(end + 4 - buf);
     if (received > count) goto finish;
     memcpy(dest, end + 4, received);
@@ -141,7 +190,7 @@ const char *lan_open(int64_t *length)
     snprintf(resource, sizeof resource, "/%s/media/%u", token, index);
     file_size = 0;
     unsigned char first;
-    if (!get_range(0, &first, 1, &file_size)) return "PC encontrado. Falha no HTTP Range.";
+    if (!get_range(0, &first, 1, &file_size)) return range_error;
     *length = file_size;
     return NULL;
 }

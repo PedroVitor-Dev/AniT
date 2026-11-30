@@ -1,6 +1,6 @@
-# AniT Player de episódios · PPSA93618
+# AniT Player de episódios · PPSA93619
 
-Extraia o ZIP. Copie PPSA93618 para /data/homebrew/ no PS5. O menu em 1080p inicia com Rede local selecionada. A demonstração de oito segundos continua disponível no último cartão.
+Extraia o ZIP. Copie PPSA93619 para /data/homebrew/ no PS5. O menu em 1080p inicia com Rede local selecionada. A demonstração de oito segundos continua disponível no último cartão.
 
 No PC, com Node.js instalado, abra PC/Iniciar-LAN.cmd para compartilhar a pasta AniT incluída no ZIP. Para outra pasta, arraste-a sobre o iniciador. Na compilação atual do AniT para Windows, a mesma função está em Configurações → Reprodução → Compartilhar pasta com o PS5. Encerre o servidor fechando a janela dele.
 
@@ -23,3 +23,5 @@ O build-media.ps1 usa os parâmetros declarados no início do script. Use PacBre
 O script verifica o executável graphics-eboot.bin. Para o pacote, use esse arquivo como eboot.bin e libc.prx em sce_module. Copie sce_sys, demo.mp4 e as licenças de h264bsd, minimp4 e ps5-homebrew-ui junto ao título. Preparar-Episodio.ps1 fica fora da pasta do título para uso no PC.
 
 O teste no Windows comparou os pixels de 1.000 quadros nas leituras HTTP e local, verificou a identidade do episódio e os destinos de seek e retomada. O transporte foi testado em loopback. Descoberta por broadcast, streaming, atalhos e persistência aguardam validação no PS5 13.60.
+
+A revisão LAN v2 pode ser instalada usando o servidor do PPSA93618. O PS5 usa poll para aguardar o socket e informa a etapa TCP ou HTTP, o destino e o código em caso de falha. No PC, a prova de um byte retornou 206 com Content-Range válido.
