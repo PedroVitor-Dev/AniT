@@ -1,18 +1,20 @@
-# AniT Player de episódios · PPSA93617
+# AniT Player de episódios · PPSA93618
 
-Extraia o ZIP e copie a pasta PPSA93617 completa para /data/homebrew/ como no teste de tela. Abra o AniT, escolha Demonstração e pressione X. O clipe de oito segundos tem movimento e retorna ao menu no fim. X pausa ou retoma. Círculo volta ao menu e, no menu, encerra o aplicativo.
+Extraia o ZIP. Copie PPSA93618 para /data/homebrew/ no PS5. O menu em 1080p inicia com Rede local selecionada. A demonstração de oito segundos continua disponível no último cartão.
 
-O player lê um MP4 H.264 Baseline de até 1280 × 720, somente vídeo. Para testar um episódio, coloque-o em AniT/episodio.mp4 na raiz do pendrive ou em /data/AniT/episodio.mp4. O título procura o pendrive de usb0 a usb3. A leitura dessas pastas depende do acesso concedido ao título pelo ambiente do console.
+No PC, com Node.js instalado, abra PC/Iniciar-LAN.cmd para compartilhar a pasta AniT incluída no ZIP. Para outra pasta, arraste-a sobre o iniciador. Na compilação atual do AniT para Windows, a mesma função está em Configurações → Reprodução → Compartilhar pasta com o PS5. Encerre o servidor fechando a janela dele.
 
-Para preparar uma cópia compatível no Windows com FFmpeg no PATH:
+Com o PC e o PS5 na mesma rede local, selecione Rede local e pressione X. A descoberta usa UDP 48765 e o vídeo usa HTTP 8765. Se houver mais de uma interface no PC, execute `node lan-server.mjs "pasta" IPv4-do-PC 8765 --discover` na pasta PC. Permita o servidor no firewall da rede privada se o Windows solicitar. A descoberta seleciona o primeiro MP4 ou o último episódio escolhido no controle web do PC. Para mudar de episódio durante uma sessão, volte ao menu do player e abra Rede local novamente.
+
+Para o teste offline, copie AniT para a raiz do pendrive e abra Pendrive no PS5. O arquivo AniT/episodio.mp4 incluído tem 105 segundos e relógio na imagem. O cartão Armazenamento lê /data/AniT/episodio.mp4.
+
+Durante o vídeo, X pausa ou retoma, Círculo volta, esquerda/direita desloca cinco segundos, L1/R1 desloca dez segundos e Triângulo avança 85 segundos. O player salva a posição em milissegundos a cada dez segundos, na pausa e ao voltar. Os arquivos JSON ficam em /data/AniT por usuário do console e assinatura do arquivo. O mesmo episódio, idêntico em bytes, pode retomar de outra fonte no PS5. A conclusão do vídeo remove a marca. A demonstração embutida começa sempre do início.
+
+O servidor entrega o arquivo original por HTTP Range. O player desta revisão decodifica vídeo H.264 Baseline por software, em MP4 até 1280 × 720. Para preparar uma cópia compatível no Windows com FFmpeg no PATH:
 
 ```powershell
 .\Preparar-Episodio.ps1 -Entrada ".\Episódio 01.mkv" -Saida ".\episodio.mp4"
 ```
-
-O ZIP inclui a pasta AniT com um vídeo de teste de seis segundos. Copie essa pasta inteira para a raiz do pendrive e selecione Pendrive no player. Inclua essa pasta na raiz do ZIP ao empacotar a versão.
-
-O script também aceita -FFmpeg com o caminho do executável. A demonstração sintética foi gerada com o filtro testsrc2 do FFmpeg a 640 × 360 e 24 quadros/s.
 
 ## Compilação
 
@@ -20,4 +22,4 @@ O build-media.ps1 usa os parâmetros declarados no início do script. Use PacBre
 
 O script verifica o executável graphics-eboot.bin. Para o pacote, use esse arquivo como eboot.bin e libc.prx em sce_module. Copie sce_sys, demo.mp4 e as licenças de h264bsd, minimp4 e ps5-homebrew-ui junto ao título. Preparar-Episodio.ps1 fica fora da pasta do título para uso no PC.
 
-O teste no Windows decodificou todos os 192 quadros da demonstração e os oito quadros de um segundo arquivo convertido pelo script. A saída de vídeo da versão anterior foi confirmada no PS5 13.60. No PPSA93616, a demonstração reproduziu e pausou no console. A revisão PPSA93617 redesenha o menu em 1920 × 1080. A nitidez e a leitura do USB aguardam teste no aparelho.
+O teste no Windows comparou os pixels de 1.000 quadros nas leituras HTTP e local, verificou a identidade do episódio e os destinos de seek e retomada. O transporte foi testado em loopback. Descoberta por broadcast, streaming, atalhos e persistência aguardam validação no PS5 13.60.

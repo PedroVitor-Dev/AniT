@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <stddef.h>
 #include "movie.h"
 
 typedef struct SDL_Window SDL_Window;
@@ -18,6 +19,7 @@ extern int sceKernelUsleep(unsigned int microseconds);
 extern int sceSystemServiceLoadExec(const char *path, const char **arguments);
 
 enum {
+    PAD_L1 = 0x400, PAD_R1 = 0x800, PAD_TRIANGLE = 0x1000,
     PAD_RIGHT = 0x20,
     PAD_LEFT = 0x80,
     PAD_CIRCLE = 0x2000,
@@ -53,7 +55,8 @@ int anit_display_frame(SDL_Window *window, const MovieFrame *frame);
 
 static const char *open_choice(int choice)
 {
-    if (choice == 0) return movie_open("/app0/demo.mp4");
+    if (choice == 0) return movie_open(NULL);
+    if (choice == 3) return movie_open("/app0/demo.mp4");
     if (choice == 2) return movie_open("/data/AniT/episodio.mp4");
     char path[] = "/mnt/usb0/AniT/episodio.mp4";
     for (char port = '0'; port <= '3'; ++port) {
@@ -62,6 +65,18 @@ static const char *open_choice(int choice)
         if (!error || error != movie_unavailable) return error;
     }
     return "USB: procure AniT/episodio.mp4 no pendrive.";
+}
+
+extern const char *resume_open(int user_id);
+extern int resume_save(void);
+extern void resume_finished(void);
+
+static void checkpoint(int *warned)
+{
+    if (!resume_save() && !*warned) {
+        notify("AniT: nao foi possivel salvar o progresso local.");
+        *warned = 1;
+    }
 }
 
 int main(void)
@@ -86,6 +101,8 @@ int main(void)
         return 1;
     }
     int choice = 0, playing = 0, paused = 0, dirty = 1;
+    int preview = 0, warned = 0;
+    uint64_t next_save = 0;
     uint64_t deadline = 0;
     uint32_t previous = 0;
     for (;;) {
@@ -102,42 +119,68 @@ int main(void)
         }
         if (pressed & PAD_CIRCLE) {
             if (!playing) break;
+            if (choice != 3) checkpoint(&warned);
             movie_close();
             playing = 0;
             dirty = 1;
             continue;
         }
         if (!playing && (pressed & (PAD_LEFT | PAD_RIGHT))) {
-            choice = (choice + ((pressed & PAD_RIGHT) ? 1 : 2)) % 3;
+            choice = (choice + ((pressed & PAD_RIGHT) ? 1 : 3)) % 4;
             dirty = 1;
         }
         if (pressed & PAD_CROSS) {
             if (playing) {
                 paused = !paused;
+                if (paused && choice != 3) checkpoint(&warned);
                 if (paused) notify("AniT: pausado. X para continuar.");
             } else {
                 const char *error = open_choice(choice);
+                if (!error && choice != 3) error = resume_open(user_id);
+                warned = 0;
+                next_save = sceKernelGetProcessTime() + 10000000;
                 if (error) { notify(error); movie_close(); }
-                else { playing = 1; paused = 0; dirty = 0; }
+                else { playing = 1; paused = preview = 0; dirty = 0; }
             }
             deadline = sceKernelGetProcessTime();
         }
-        if (playing && !paused && sceKernelGetProcessTime() >= deadline) {
+        if (playing && (pressed & (PAD_L1 | PAD_R1 | PAD_TRIANGLE | PAD_LEFT | PAD_RIGHT))) {
+            int seconds = (pressed & PAD_TRIANGLE) ? 85 : (pressed & PAD_L1) ? -10 :
+                          (pressed & PAD_R1) ? 10 : (pressed & PAD_LEFT) ? -5 : 5;
+            const char *error = movie_seek(seconds);
+            if (error) {
+                notify(error);
+                movie_close();
+                playing = preview = 0;
+                dirty = 1;
+                continue;
+            }
+            preview = 1;
+            deadline = sceKernelGetProcessTime();
+        }
+        if (playing && (!paused || preview) && sceKernelGetProcessTime() >= deadline) {
             int done;
             MovieFrame frame;
             const char *error = movie_next(&frame, &done);
             if (!error && frame.pixels) {
+                if (choice != 3 && sceKernelGetProcessTime() >= next_save) {
+                    checkpoint(&warned);
+                    next_save = sceKernelGetProcessTime() + 10000000;
+                }
+                if (preview) deadline = sceKernelGetProcessTime();
+                preview = 0;
                 if (anit_display_frame(window, &frame) < 0) error = anit_display_error();
                 deadline += (uint64_t)frame.duration_ms * 1000;
             }
             if (error || done) {
                 if (error) notify(error);
+                else if (done && choice != 3) resume_finished();
                 movie_close();
                 playing = 0;
                 dirty = 1;
             }
         }
-        sceKernelUsleep(playing && !paused ? 1000 : 12000);
+        sceKernelUsleep(playing && (!paused || preview) ? 1000 : 12000);
     }
     movie_close();
     anit_display_close(window);

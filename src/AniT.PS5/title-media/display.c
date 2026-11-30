@@ -108,8 +108,8 @@ int anit_display_draw(SDL_Window *window, int selected)
         ? SDL_BlitSurface(menu, NULL, surface, NULL)
         : SDL_BlitScaled(menu, NULL, surface, NULL);
     if (result < 0) return failed("desenhar menu");
-    SDL_Rect marker = {(56 + 286 * selected) * surface->w / 960, 352 * surface->h / 540,
-                       268 * surface->w / 960, 7 * surface->h / 540};
+    SDL_Rect marker = {(48 + 219 * selected) * surface->w / 960, 352 * surface->h / 540,
+                       207 * surface->w / 960, 7 * surface->h / 540};
     SDL_FillRect(surface, &marker, SDL_MapRGB(surface->format, 72, 188, 255));
     return SDL_UpdateWindowSurface(window) < 0 ? failed("apresentar menu") : 0;
 }
