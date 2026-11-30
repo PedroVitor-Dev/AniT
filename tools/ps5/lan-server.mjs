@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { readdir, realpath, lstat } from 'node:fs/promises';
+import { readFile, readdir, realpath, lstat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { isIPv4 } from 'node:net';
 import { extname, isAbsolute, join, relative, sep } from 'node:path';
@@ -21,6 +21,7 @@ const types = new Map([
 ]);
 const root = await realpath(directory);
 const accessPath = '/' + randomBytes(24).toString('hex');
+const origin = new URL(`http://${host}:${Number(port)}`).origin;
 const episodes = [];
 
 async function scan(folder) {
@@ -53,9 +54,29 @@ await scan(root);
 const catalog = JSON.stringify({
     episodes: episodes.map(({ name, url }) => ({ name, url })),
 });
+const page = await readFile(new URL('./lan-browser.html', import.meta.url));
+let command = null;
+let sequence = 0;
 
 async function serve(request, response) {
     response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('Referrer-Policy', 'no-referrer');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    const commandPrefix = accessPath + '/play/';
+    if (request.method === 'POST' && request.url.startsWith(commandPrefix)) {
+        if (request.headers.origin !== origin || request.headers['x-anit-command'] !== 'play') {
+            response.writeHead(403).end();
+            return;
+        }
+        const id = request.url.slice(commandPrefix.length);
+        if (!/^(0|[1-9]\d*)$/.test(id) || !episodes[Number(id)]) {
+            response.writeHead(404).end();
+            return;
+        }
+        command = { index: Number(id), sequence: ++sequence, expires: Date.now() + 30_000 };
+        response.writeHead(204).end();
+        return;
+    }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
         response.writeHead(405, { Allow: 'GET, HEAD' }).end();
         return;
@@ -63,6 +84,19 @@ async function serve(request, response) {
     if (request.url === accessPath + '/catalog') {
         response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         response.end(catalog);
+        return;
+    }
+    if (request.url === accessPath + '/command') {
+        response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        response.end(JSON.stringify(command && command.expires > Date.now() ? command : null));
+        return;
+    }
+    if (request.url === accessPath + '/watch' || request.url === accessPath + '/remote') {
+        response.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src 'self'; frame-ancestors 'none'",
+        });
+        response.end(page);
         return;
     }
 
@@ -119,5 +153,7 @@ createServer((request, response) => {
         response.writeHead(error.code === 'ENOENT' ? 404 : 500).end();
     });
 }).listen(Number(port), host, () => {
-    console.log(`Catálogo (${episodes.length} episódios): http://${host}:${port}${accessPath}/catalog`);
+    console.log(`Catálogo (${episodes.length} episódios): ${origin}${accessPath}/catalog`);
+    console.log(`Assistir na TV: ${origin}${accessPath}/watch`);
+    console.log(`Controle no PC: ${origin}${accessPath}/remote`);
 });

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AniT · Rede local</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; color: #f3f6fb; background: #0f1623; }
+    body { margin: 0; }
+    main { max-width: 65rem; margin: auto; padding: 2.5rem clamp(1rem, 5vw, 4rem); }
+    h1 { margin: 0 0 1rem; font-size: clamp(2rem, 5vw, 3.5rem); }
+    h2 { font-size: 1.25rem; }
+    p { color: #c2cfdd; }
+    video { width: 100%; max-height: 64vh; background: #000; }
+    .actions { display: flex; gap: .75rem; flex-wrap: wrap; margin: 1rem 0; }
+    button { color: inherit; background: #1c2a3b; border: 1px solid #395168; border-radius: .4rem;
+      min-height: 2.75rem; padding: .55rem .8rem; font: inherit; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #2fa7ff; outline-offset: 2px; }
+    button:disabled { opacity: .55; cursor: default; }
+    ul { list-style: none; padding: 0; display: grid; gap: .55rem; }
+    li button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>AniT</h1>
+    <section id="viewer" hidden>
+      <video id="player" controls playsinline preload="metadata" aria-label="Player do AniT"></video>
+      <div class="actions">
+        <button id="enable" type="button" disabled>Ativar controle pelo PC</button>
+        <button id="resume" type="button" hidden>Reproduzir no navegador</button>
+      </div>
+    </section>
+    <p id="status" role="status">Carregando episódios…</p>
+    <h2 id="heading">Episódios</h2>
+    <ul id="episodes"></ul>
+  </main>
+  <script>
+    'use strict';
+    const remote = location.pathname.endsWith('/remote');
+    const status = document.getElementById('status');
+    const list = document.getElementById('episodes');
+    const player = document.getElementById('player');
+    const resume = document.getElementById('resume');
+    const enable = document.getElementById('enable');
+    document.getElementById('viewer').hidden = remote;
+    document.getElementById('heading').textContent = remote ? 'Reproduzir no PS5' : 'Episódios';
+    let episodes = [];
+    let lastSequence = 0;
+
+    function tryPlay() {
+      const promise = player.play();
+      if (promise) {
+        promise.then(() => { resume.hidden = true; }, () => {
+          resume.hidden = false;
+          status.textContent = 'Selecione Reproduzir no navegador para iniciar o vídeo.';
+        });
+      }
+    }
+
+    function showEpisode(episode) {
+      if (!episode) return;
+      player.src = episode.url;
+      status.textContent = episode.name;
+      tryPlay();
+    }
+
+    async function sendEpisode(index) {
+      try {
+        const response = await fetch('play/' + index, {
+          method: 'POST', headers: { 'X-AniT-Command': 'play' }
+        });
+        if (!response.ok) throw new Error('request failed');
+        status.textContent = 'Comando enviado para a tela de reprodução.';
+      } catch {
+        status.textContent = 'Não foi possível enviar o comando.';
+      }
+    }
+
+    async function poll() {
+      try {
+        const response = await fetch('command', { cache: 'no-store' });
+        if (!response.ok) throw new Error('request failed');
+        const command = await response.json();
+        if (command && command.sequence > lastSequence) {
+          lastSequence = command.sequence;
+          showEpisode(episodes[command.index]);
+        }
+      } catch {
+        status.textContent = 'A conexão com o PC caiu. Tentando novamente…';
+      } finally {
+        window.setTimeout(poll, 1200);
+      }
+    }
+
+    async function load() {
+      try {
+        const response = await fetch('catalog');
+        if (!response.ok) throw new Error('catalog failed');
+        episodes = (await response.json()).episodes;
+        episodes.forEach((episode, index) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = episode.name;
+          button.addEventListener('click', () => remote ? sendEpisode(index) : showEpisode(episode));
+          const row = document.createElement('li');
+          row.appendChild(button);
+          list.appendChild(row);
+        });
+        status.textContent = episodes.length
+          ? (remote ? 'Abra a tela de reprodução no PS5 e ative o controle pelo PC.' : 'Escolha um episódio.')
+          : 'Nenhum episódio encontrado.';
+        enable.disabled = !episodes.length;
+      } catch {
+        status.textContent = 'Não foi possível carregar os episódios.';
+      }
+    }
+
+    enable.addEventListener('click', () => {
+      enable.disabled = true;
+      status.textContent = 'Aguardando comandos do PC.';
+      poll();
+    });
+    resume.addEventListener('click', tryPlay);
+    player.addEventListener('error', () => {
+      resume.hidden = true;
+      status.textContent = 'O navegador não conseguiu abrir o vídeo. Tente um MP4 com vídeo H.264 e áudio AAC.';
+    });
+    load();
+  </script>
+</body>
+</html>

@@ -19,6 +19,21 @@ O comando imprime a URL do catálogo. Use uma rede local confiável e compartilh
 
 O catálogo contém um array `episodes`, com o caminho relativo em `name` e a rota de mídia em `url`. A rota de mídia aceita `GET`, `HEAD` e um intervalo `Range: bytes=…` por requisição. O servidor entrega o arquivo original sem transcodificação. Codecs, múltiplas faixas e legendas embutidas dependem do cliente.
 
+## Assistir e controlar pelo navegador
+
+O servidor imprime dois endereços além do catálogo.
+
+1. No navegador que você já usa no PS5, abra **Assistir na TV**. Para o
+   primeiro teste, escolha um MP4 com vídeo H.264 e áudio AAC.
+2. Para escolher episódios pelo PC, selecione **Ativar controle pelo PC** na
+   tela do PS5. No PC, abra **Controle no PC** e escolha um episódio. O PS5
+   precisa manter a tela de reprodução aberta.
+3. Se o navegador bloquear a reprodução automática, pressione **Reproduzir
+   no navegador** na tela do PS5.
+
+As URLs mudam a cada início do servidor. A mídia fica no PC e a tela depende
+dos formatos aceitos pelo navegador.
+
 ## Medir a transmissão
 
 Execute o benchmark com Node.js em um segundo dispositivo conectado à mesma
