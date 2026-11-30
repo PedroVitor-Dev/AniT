@@ -92,3 +92,15 @@ Para esta revisão, compile também `display.c` com SDL2 do PacBrew. Use as
 flags de `prospero-pkg-config --cflags --libs sdl2` e acrescente
 `--wrap=nl_langinfo --wrap=___mb_cur_max` na etapa de link do título.
 Mantenha o stub nativo `libkernel.so` e confira `libSceVideoOut.prx` no ELF.
+
+
+### Revisão de tela PPSA93613
+
+No PS5 13.60, o PPSA93612 exibiu a notificação de inicialização e caiu
+antes da tela. O retorno `0x4f4724` aponta para a chamada de
+`PS5_Keyboard_Init` dentro de `PS5_CreateDevice` da SDL2.
+
+O teste usa o DualSense nativo. Acrescente ao link do PPSA93613
+`--wrap=PS5_Keyboard_Init --wrap=PS5_Keyboard_Open --wrap=PS5_Keyboard_PumpEvents`.
+O executável revisado chama as substituições locais ao criar o dispositivo
+de vídeo. A exibição dos cartões ainda precisa ser confirmada no console.

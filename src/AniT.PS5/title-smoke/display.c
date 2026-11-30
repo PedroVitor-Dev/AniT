@@ -16,6 +16,22 @@ int __wrap____mb_cur_max(void)
     return __mb_cur_max > 0 ? __mb_cur_max : 1;
 }
 
+/* The native display test reads the DualSense independently of SDL. */
+int __wrap_PS5_Keyboard_Init(void)
+{
+    return 0;
+}
+
+int __wrap_PS5_Keyboard_Open(void)
+{
+    return 0;
+}
+
+int __wrap_PS5_Keyboard_PumpEvents(void)
+{
+    return 0;
+}
+
 int anit_display_open(SDL_Window **window)
 {
     SDL_SetMainReady();
