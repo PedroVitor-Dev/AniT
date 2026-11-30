@@ -57,7 +57,13 @@ static const char *open_choice(int choice)
 {
     if (choice == 0) return movie_open(NULL);
     if (choice == 3) return movie_open("/app0/demo.mp4");
-    if (choice == 2) return movie_open("/data/AniT/episodio.mp4");
+    if (choice == 2) {
+        const char *error = movie_open("/data/AniT/episodio.mp4");
+        if (error != movie_unavailable) return error;
+        error = movie_open("/app0/episodio.mp4");
+        if (error == movie_unavailable) return "Coloque episodio.mp4 junto de eboot.bin.";
+        return error;
+    }
     char path[] = "/mnt/usb0/AniT/episodio.mp4";
     for (char port = '0'; port <= '3'; ++port) {
         path[8] = port;

@@ -2,15 +2,15 @@
   "ageLevel": { "default": 0 },
   "applicationCategoryType": 0,
   "applicationDrmType": "free",
-  "conceptId": "93619",
-  "contentId": "IV0000-PPSA93619_00-ANITMEDIA0000001",
-  "contentVersion": "01.000.011",
+  "conceptId": "93620",
+  "contentId": "IV0000-PPSA93620_00-ANITMEDIA0000001",
+  "contentVersion": "01.000.012",
   "gameIntent": { "permittedIntents": [{ "intentType": "launchActivity" }] },
   "localizedParameters": {
     "defaultLanguage": "en-US",
-    "en-US": { "titleName": "AniT LAN Media Player v2" },
-    "pt-BR": { "titleName": "AniT - Player de episódios LAN v2" }
+    "en-US": { "titleName": "AniT LAN Media Player v3" },
+    "pt-BR": { "titleName": "AniT - Player de episódios LAN v3" }
   },
   "masterVersion": "01.00",
-  "titleId": "PPSA93619"
+  "titleId": "PPSA93620"
 }
