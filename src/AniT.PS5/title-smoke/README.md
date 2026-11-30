@@ -5,11 +5,12 @@ o aplicativo e que o botão **X** foi recebido. **Círculo** encerra o teste.
 O teste também encerra após cerca de dez segundos. O código do teste não
 abre arquivos, não usa a rede e não grava dados.
 
-Compile `main.c` com o SDK Prospero e gere o executável nativo com o
-[ps5link](https://github.com/Rufidj/ps5link-sdk), seguindo a seção
-*Writing an application*. Esse fluxo usa o objeto de inicialização de título
-do ps5link e produz um `eboot.bin` a partir do ELF de título. O ELF do player
-tem um ponto de entrada de payload e não serve como executável do título.
+O ZIP usa o empacotador e o runtime aberto de
+[PS5 Homebrew UI](https://github.com/abhi245y/ps5-homebrew-ui/tree/7cf1fcd).
+Compile `main.c` com o SDK Prospero para `x86_64-sie-ps5`, usando
+`tooling/native/app_crt.cpp` e `tooling/native/ps5-pie.ld` daquele
+projeto. O empacotador converte o PIE em ELF de título e gera o `eboot.bin`.
+O ELF do player tem um ponto de entrada de payload.
 
 O título usa a estrutura abaixo. O identificador é provisório e deve estar
 livre no console de teste.
@@ -24,7 +25,11 @@ PPSA93608/
     param.json
 ```
 
-O [ps5link](https://github.com/Rufidj/ps5link-sdk#packaging-and-installing)
-exige um módulo Sony `libc.prx` assinado e compatível com o firmware. O
-repositório não inclui esse módulo. A abertura do protótipo no firmware
+O pacote usa o `libc.prx` gerado do código-fonte aberto e verificado pelo
+SHA-256 publicado pelos autores. A abertura do protótipo no firmware
 13.60 ainda precisa ser validada.
+
+Extraia o ZIP e copie a pasta `PPSA93608` para `/data/homebrew/` no
+ambiente homebrew já configurado. Abra **AniT - Teste de controle** pelo
+ícone. Confirme se aparecem a notificação de abertura e a confirmação
+depois de pressionar **X**.

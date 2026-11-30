@@ -8,6 +8,7 @@ extern int scePadReadState(int handle, void *state);
 extern int scePadClose(int handle);
 extern int sceKernelSendNotificationRequest(int device, void *request, int size, int flags);
 extern int sceKernelUsleep(unsigned int microseconds);
+extern int sceSystemServiceHideSplashScreen(void);
 
 enum {
     PAD_CIRCLE = 0x2000,
@@ -25,6 +26,7 @@ static void notify(const char *message)
 
 int main(void)
 {
+    sceSystemServiceHideSplashScreen();
     notify("AniT: aplicativo iniciado.");
     int user_id;
     sceUserServiceInitialize(0);
