@@ -104,3 +104,17 @@ O teste usa o DualSense nativo. Acrescente ao link do PPSA93613
 `--wrap=PS5_Keyboard_Init --wrap=PS5_Keyboard_Open --wrap=PS5_Keyboard_PumpEvents`.
 O executável revisado chama as substituições locais ao criar o dispositivo
 de vídeo. A exibição dos cartões ainda precisa ser confirmada no console.
+
+
+### Revisão de tela PPSA93614
+
+O PPSA93613 chegou ao primeiro desenho no PS5 13.60 e retornou ao menu
+após a falha de imagem. O PPSA93614 pede o framebuffer do backend nativo
+da SDL2, usa a resolução atual do console e exibe a etapa e o erro da
+SDL2 quando não consegue abrir ou desenhar a tela.
+
+O [VLC para PS5](https://github.com/ZiZc3/VLC) é uma referência para o
+player completo. Seu título usa PS5_Vulkan, compila FFmpeg e libVLC para
+o alvo e oferece reprodução local, rede e controle ou envio pelo navegador.
+Esse pipeline serve para comparar o empacotamento e os problemas de link
+do player completo. O teste de tela atual usa a saída de vídeo da SDL2.

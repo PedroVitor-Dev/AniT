@@ -3,6 +3,21 @@
 #include <langinfo.h>
 #include <stdlib.h>
 
+static char display_error[256];
+
+static int failed(const char *stage)
+{
+    const char *detail = SDL_GetError();
+    SDL_snprintf(display_error, sizeof display_error, "AniT: %s: %s", stage,
+                 *detail ? detail : "sem detalhe da SDL2");
+    return -1;
+}
+
+const char *anit_display_error(void)
+{
+    return display_error;
+}
+
 /* PacBrew's iconv queries the codeset when running in the default C locale. */
 char *__wrap_nl_langinfo(nl_item item)
 {
@@ -35,12 +50,20 @@ int __wrap_PS5_Keyboard_PumpEvents(void)
 int anit_display_open(SDL_Window **window)
 {
     SDL_SetMainReady();
+    SDL_SetHintWithPriority(SDL_HINT_FRAMEBUFFER_ACCELERATION, "0", SDL_HINT_OVERRIDE);
     if (SDL_Init(SDL_INIT_VIDEO) < 0) {
+        return failed("inicializar video");
+    }
+    SDL_DisplayMode mode;
+    if (SDL_GetDesktopDisplayMode(0, &mode) < 0) {
+        failed("consultar modo de video");
+        SDL_Quit();
         return -1;
     }
     *window = SDL_CreateWindow("AniT", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
-                              1280, 720, SDL_WINDOW_FULLSCREEN);
+                              mode.w, mode.h, SDL_WINDOW_FULLSCREEN_DESKTOP);
     if (!*window) {
+        failed("criar janela");
         SDL_Quit();
         return -1;
     }
@@ -49,9 +72,10 @@ int anit_display_open(SDL_Window **window)
 
 int anit_display_draw(SDL_Window *window, int selected, int confirmed)
 {
+    SDL_ClearError();
     SDL_Surface *surface = SDL_GetWindowSurface(window);
     if (!surface) {
-        return -1;
+        return failed("obter superficie");
     }
     const Uint32 background = SDL_MapRGB(surface->format, 15, 22, 35);
     const Uint32 muted = SDL_MapRGB(surface->format, 32, 50, 71);
@@ -61,7 +85,7 @@ int anit_display_draw(SDL_Window *window, int selected, int confirmed)
     const int spacing = surface->w / 35;
     const int width = (surface->w - 2 * margin - 2 * spacing) / 3;
     if (SDL_FillRect(surface, NULL, background) < 0) {
-        return -1;
+        return failed("desenhar fundo");
     }
     for (int index = 0; index < 3; ++index) {
         SDL_Rect card = {margin + index * (width + spacing), surface->h / 3,
@@ -71,10 +95,10 @@ int anit_display_draw(SDL_Window *window, int selected, int confirmed)
             color = confirmed ? green : blue;
         }
         if (SDL_FillRect(surface, &card, color) < 0) {
-            return -1;
+            return failed("desenhar cartao");
         }
     }
-    return SDL_UpdateWindowSurface(window);
+    return SDL_UpdateWindowSurface(window) < 0 ? failed("apresentar quadro") : 0;
 }
 
 void anit_display_close(SDL_Window *window)

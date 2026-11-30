@@ -4,6 +4,7 @@ typedef struct SDL_Window SDL_Window;
 int anit_display_open(SDL_Window **window);
 int anit_display_draw(SDL_Window *window, int selected, int confirmed);
 void anit_display_close(SDL_Window *window);
+const char *anit_display_error(void);
 
 extern int sceUserServiceInitialize(void *parameters);
 extern int sceUserServiceGetInitialUser(int *user_id);
@@ -63,7 +64,7 @@ int main(void)
 
     SDL_Window *window = 0;
     if (anit_display_open(&window) < 0) {
-        notify("AniT: falha ao abrir a tela.");
+        notify(anit_display_error());
         scePadClose(pad);
         return 1;
     }
@@ -74,7 +75,7 @@ int main(void)
     uint32_t previous = 0;
     for (int frame = 0; frame < 3750; ++frame) {
         if (dirty && anit_display_draw(window, choice, confirmed) < 0) {
-            notify("AniT: falha ao exibir a imagem.");
+            notify(anit_display_error());
             break;
         }
         dirty = 0;
