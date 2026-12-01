@@ -445,6 +445,15 @@ public partial class AnimeDetailsWindow : Window
         await LoadSafelyAsync();
     }
 
+    private async void EpisodePs5_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: EpisodeItem episode }) return;
+        e.Handled = true;
+        var connection = new Ps5EpisodeWindow(episode.Id, $"Episódio {episode.Number} · {episode.Title}") { Owner = this };
+        connection.ShowDialog();
+        if (connection.ProgressChanged) await LoadSafelyAsync();
+    }
+
     private async void EpisodePlay_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: EpisodeItem episode }) return;

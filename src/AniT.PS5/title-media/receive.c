@@ -2,6 +2,8 @@
 #define _CRT_RAND_S
 #endif
 #include "receive.h"
+#include "bridge.h"
+#include "movie.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -72,6 +74,8 @@ static size_t used, sent, response_bytes, body_bytes;
 static const char *body;
 static unsigned char prefix[8];
 static size_t prefix_used;
+static char episode[33], profile[33], progress_reply[128];
+static uint64_t start_position;
 
 const char *receive_address(void) { return address; }
 const char *receive_pin(void) { return pin; }
@@ -87,7 +91,8 @@ static void drop(void)
         file_remove(temp);
     }
     output = -1;
-    remaining = used = sent = response_bytes = body_bytes = prefix_used = 0;
+    remaining = used = sent = response_bytes = body_bytes = prefix_used = start_position = 0;
+    episode[0] = profile[0] = 0;
 }
 
 void receive_stop(void)
@@ -216,12 +221,27 @@ static void save_bytes(const char *data, size_t n)
     if (remaining) return;
     int synced = file_sync(output), closed = file_close(output);
     output = -1;
+    uint64_t identity = 0;
+    if (synced >= 0 && closed >= 0 && episode[0]) {
+        const char *error = movie_open(temp);
+        int compatible = !error && movie_identity(&identity);
+        movie_close();
+        if (!compatible) {
+            file_remove(temp);
+            message("415 Unsupported Media Type", "O player do PS5 exige MP4 H.264 Baseline até 720p.");
+            return;
+        }
+    }
     if (synced < 0 || closed < 0 || replace_file(temp, destination) < 0) {
         file_remove(temp);
         message("507 Insufficient Storage", "O console não conseguiu concluir a gravação.");
         return;
     }
     ++revision;
+    if (!bridge_seed(destination, episode, profile, identity, (int64_t)start_position)) {
+        message("507 Insufficient Storage", "Vídeo salvo. O PS5 não conseguiu gravar o vínculo de progresso.");
+        return;
+    }
     message("201 Created", destination_usb ? "Enviado. Abra Pendrive no PS5." :
                                             "Enviado. Abra Armazenamento no PS5.");
 }
@@ -241,7 +261,8 @@ static void parse(char *end)
         reply("200 OK", "text/html", anit_receive_page);
         return;
     }
-    if (strcmp(request, "POST /episodio HTTP/1.1")) {
+    int pulling = !strcmp(request, "GET /progresso HTTP/1.1");
+    if (!pulling && strcmp(request, "POST /episodio HTTP/1.1")) {
         message("404 Not Found", "Abra o endereço exibido no AniT.");
         return;
     }
@@ -255,6 +276,26 @@ static void parse(char *end)
             const char *value = line + 11;
             while (*value == ' ' || *value == '\t') ++value;
             authorized = !strcmp(value, pin);
+        } else if (header_is(line, "x-anit-episode:") || header_is(line, "x-anit-profile:")) {
+            char *field = header_is(line, "x-anit-episode:") ? episode : profile;
+            const char *value = line + 15;
+            while (*value == ' ' || *value == '\t') ++value;
+            if (field[0] || !bridge_hex(value, 32)) {
+                message("400 Bad Request", "Identificação inválida.");
+                return;
+            }
+            memcpy(field, value, 33);
+        } else if (header_is(line, "x-anit-position-ms:")) {
+            const char *value = line + 19;
+            while (*value == ' ' || *value == '\t') ++value;
+            if (!isdigit((unsigned char)*value)) {
+                message("400 Bad Request", "Posição inválida."); return;
+            }
+            while (isdigit((unsigned char)*value) && start_position <= BRIDGE_WEEK_MS)
+                start_position = start_position * 10 + (*value++ - '0');
+            if (*value || start_position > BRIDGE_WEEK_MS) {
+                message("400 Bad Request", "Posição inválida."); return;
+            }
         } else if (header_is(line, "content-length:")) {
             const char *value = line + 15;
             while (*value == ' ' || *value == '\t') ++value;
@@ -274,6 +315,20 @@ static void parse(char *end)
     }
     if (failures >= 10) { message("429 Too Many Requests", "Reabra o envio no PS5 para gerar um novo PIN."); return; }
     if (!authorized) { ++failures; message("403 Forbidden", "Confira o PIN no PS5."); return; }
+    if (pulling) {
+        uint64_t identity;
+        const char *error = movie_open(destination);
+        int found = !error && movie_identity(&identity) &&
+            bridge_get(destination, identity, progress_reply, sizeof progress_reply);
+        movie_close();
+        if (found) message("200 OK", progress_reply);
+        else message("404 Not Found", "Nenhum progresso de episódio enviado pelo AniT foi salvo neste destino.");
+        return;
+    }
+    if ((episode[0] != 0) != (profile[0] != 0) || (start_position && !episode[0])) {
+        message("400 Bad Request", "Vínculo de progresso incompleto.");
+        return;
+    }
     if (!has_length || length < sizeof prefix) { message("400 Bad Request", "Arquivo vazio ou inválido."); return; }
     output = file_open(temp, O_WRONLY | O_CREAT | O_EXCL | binary_mode, 0600);
     if (output < 0) { message("507 Insufficient Storage", "Destino indisponível."); return; }

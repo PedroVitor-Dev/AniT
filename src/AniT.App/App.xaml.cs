@@ -845,6 +845,39 @@ public partial class App : Application
         e.Handled = true;
     }
 
+    internal static async Task ApplyPs5ProgressAsync(Guid episodeId, Guid profileId, long milliseconds,
+        bool finished, DateTimeOffset? expectedCheckpoint, CancellationToken token)
+    {
+        await playbackPersistenceLock.WaitAsync(token);
+        try
+        {
+            if (profileId != ProfileSettingsStore.ActiveProfileId)
+                throw new InvalidOperationException("O perfil mudou. Abra o episódio novamente.");
+            await using var context = OpenFreshDatabase();
+            var episode = await context.Episodes.Include(x => x.PlaybackProgress)
+                .SingleAsync(x => x.Id == episodeId, token);
+            if (episode.PlaybackProgress?.LastPlayedAt != expectedCheckpoint)
+                throw new InvalidOperationException("O progresso no PC mudou. Consulte a posição do PS5 novamente.");
+            var checkpoint = episode.PlaybackProgress ?? new global::AniT.Core.PlaybackProgress { EpisodeId = episodeId };
+            if (episode.PlaybackProgress is null) context.PlaybackProgresses.Add(checkpoint);
+            var seconds = milliseconds / 1000d;
+            if (finished && checkpoint.DurationSeconds > 0) seconds = checkpoint.DurationSeconds;
+            checkpoint.PositionSeconds = Math.Max(0, seconds);
+            checkpoint.LastPlayedAt = DateTimeOffset.UtcNow;
+            if (finished)
+            {
+                episode.Status = global::AniT.Core.WatchStatus.Completed;
+                episode.WatchedAt ??= checkpoint.LastPlayedAt;
+            }
+            else if (episode.Status == global::AniT.Core.WatchStatus.NotStarted && seconds > 0)
+            {
+                episode.Status = global::AniT.Core.WatchStatus.Watching;
+            }
+            await context.SaveChangesAsync(token);
+        }
+        finally { playbackPersistenceLock.Release(); }
+    }
+
     public static async Task PlayEpisodeAsync(Guid episodeId)
     {
         if (!await playbackStartLock.WaitAsync(0)) return;

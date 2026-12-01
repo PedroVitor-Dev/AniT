@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "movie.h"
+#include "bridge.h"
 
 extern int sceKernelOpen(const char *, int, int);
 extern int sceKernelClose(int);
@@ -14,13 +15,19 @@ extern int sceKernelUnlink(const char *);
 
 static char path[128];
 
-const char *resume_open(int user_id)
+const char *resume_open(int user_id, const char *source)
 {
     uint64_t id;
     path[0] = 0;
-    if (!movie_identity(&id)) return NULL;
+    int64_t linked_position;
+    if (!movie_identity(&id)) {
+        bridge_attach(NULL, 0, &linked_position);
+        return NULL;
+    }
+    int linked = bridge_attach(source, id, &linked_position);
     snprintf(path, sizeof path, "/data/AniT/resume-%08x-%016llx.json",
              (unsigned)user_id, (unsigned long long)id);
+    if (linked) return linked_position ? movie_seek_to(linked_position) : NULL;
     int fd = sceKernelOpen(path, O_RDONLY, 0);
     if (fd < 0) return NULL;
     char json[96] = {0};

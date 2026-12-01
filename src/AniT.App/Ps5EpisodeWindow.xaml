@@ -1,0 +1,30 @@
+<Window x:Class="AniT.App.Ps5EpisodeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AniT · Conectar ao PS5" Width="580" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="#071B38" Foreground="#DCEEFF">
+    <StackPanel Margin="28">
+        <TextBlock Text="Conectar ao PS5" FontSize="26" FontWeight="Bold"/>
+        <TextBlock x:Name="EpisodeTitle" Margin="0,6,0,16" TextWrapping="Wrap"/>
+        <TextBlock Text="No AniT do PS5, aperte Quadrado e mantenha a tela de recebimento aberta."
+                   Foreground="#B9D4F0" TextWrapping="Wrap"/>
+        <TextBlock Text="Endereço do PS5" Margin="0,18,0,5"/>
+        <TextBox x:Name="AddressBox" Padding="7" Background="#0B254B" Foreground="White" BorderBrush="#347BAD"
+                 AutomationProperties.Name="Endereço do PS5"/>
+        <TextBlock Text="PIN da TV" Margin="0,12,0,5"/>
+        <TextBox x:Name="PinBox" Padding="7" MaxLength="6" Background="#0B254B" Foreground="White" BorderBrush="#347BAD"
+                 AutomationProperties.Name="PIN da TV"/>
+        <CheckBox x:Name="ChooseFileBox" Content="Escolher outra cópia MP4 deste episódio"
+                  Foreground="#DCEEFF" Margin="0,14,0,0"/>
+        <WrapPanel x:Name="Actions" Margin="0,18,0,0">
+            <Button Content="Enviar episódio e posição" Click="Send_Click" Padding="12,7"
+                    Background="#62D6FF" Foreground="#071B38" FontWeight="SemiBold" Margin="0,0,8,5"/>
+            <Button Content="Trazer progresso do PS5" Click="Pull_Click" Padding="12,7"
+                    Background="#153966" Foreground="White" Margin="0,0,0,5"/>
+        </WrapPanel>
+        <ProgressBar x:Name="Activity" Height="5" IsIndeterminate="True" Visibility="Collapsed" Margin="0,9,0,0"/>
+        <TextBlock x:Name="Status" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="#B9D4F0"
+                   AutomationProperties.LiveSetting="Polite"/>
+    </StackPanel>
+</Window>

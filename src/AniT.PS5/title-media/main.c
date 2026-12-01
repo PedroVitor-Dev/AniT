@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "movie.h"
+#include "bridge.h"
 #include "receive.h"
 
 typedef struct SDL_Window SDL_Window;
@@ -55,18 +56,22 @@ _Noreturn void catchReturnFromMain(int status)
 extern uint64_t sceKernelGetProcessTime(void);
 int anit_display_frame(SDL_Window *window, const MovieFrame *frame);
 
-static const char *open_choice(int choice)
+static const char *open_choice(int choice, const char **source)
 {
+    *source = NULL;
     if (choice == 0) return movie_open(NULL);
     if (choice == 3) return movie_open("/app0/demo.mp4");
     if (choice == 2) {
-        const char *error = movie_open("/data/AniT/episodio.mp4");
+        *source = "/data/AniT/episodio.mp4";
+        const char *error = movie_open(*source);
         if (error != movie_unavailable) return error;
+        *source = NULL;
         error = movie_open("/app0/episodio.mp4");
         if (error == movie_unavailable) return "Coloque episodio.mp4 junto de eboot.bin.";
         return error;
     }
-    char path[] = "/mnt/usb0/AniT/episodio.mp4";
+    static char path[] = "/mnt/usb0/AniT/episodio.mp4";
+    *source = path;
     for (char port = '0'; port <= '3'; ++port) {
         path[8] = port;
         const char *error = movie_open(path);
@@ -75,13 +80,14 @@ static const char *open_choice(int choice)
     return "USB: procure AniT/episodio.mp4 no pendrive.";
 }
 
-extern const char *resume_open(int user_id);
+extern const char *resume_open(int user_id, const char *source);
 extern int resume_save(void);
 extern void resume_finished(void);
 
 static void checkpoint(int *warned)
 {
-    if (!resume_save() && !*warned) {
+    int saved = bridge_is_linked() ? bridge_checkpoint(movie_position(), 0) : resume_save();
+    if (!saved && !*warned) {
         notify("AniT: nao foi possivel salvar o progresso local.");
         *warned = 1;
     }
@@ -191,8 +197,9 @@ int main(void)
                 if (paused && choice != 3) checkpoint(&warned);
                 if (paused) notify("AniT: pausado. X para continuar.");
             } else {
-                const char *error = open_choice(choice);
-                if (!error && choice != 3) error = resume_open(user_id);
+                const char *source;
+                const char *error = open_choice(choice, &source);
+                if (!error && choice != 3) error = resume_open(user_id, source);
                 warned = 0;
                 next_save = sceKernelGetProcessTime() + 10000000;
                 if (error) { notify(error); movie_close(); }
@@ -230,7 +237,10 @@ int main(void)
             }
             if (error || done) {
                 if (error) notify(error);
-                else if (done && choice != 3) resume_finished();
+                else if (done && choice != 3) {
+                    if (!bridge_checkpoint(movie_position(), 1)) notify("AniT: falha ao salvar conclusao.");
+                    resume_finished();
+                }
                 movie_close();
                 playing = 0;
                 dirty = 1;

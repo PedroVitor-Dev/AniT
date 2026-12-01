@@ -71,6 +71,8 @@ anit_receive_page:
 [IO.File]::WriteAllText("$base/receive-page.S",$pageAsm)
 & $clang @target -c "$base/receive-page.S" -o "$base/receive-page.o"
 Check
+& $clang @target -std=c11 -Wall -Wextra -Werror -c "$src/bridge.c" -o "$base/bridge.o"
+Check
 & $clang @target -std=c11 -Wall -Wextra -Werror -c "$src/receive.c" -o "$base/receive.o"
 Check
 $asm = ".section .rodata" + [char]10 + ".global anit_menu_start, anit_menu_end" + [char]10 + "anit_menu_start:" + [char]10 + ".incbin " + [char]34 + "$base/menu.bgr" + [char]34 + [char]10 + "anit_menu_end:"
@@ -96,7 +98,7 @@ $stubs = @(Get-ChildItem "$sdk/target/lib" -Filter '*.so' |
     Sort-Object -Property Name -CaseSensitive | ForEach-Object FullName)
 & "$compiler/ld.lld.exe" -m elf_x86_64 -pie -T "$native/ps5-pie.ld" --eh-frame-hdr -z max-page-size=0x4000 `
     -mllvm -emulated-tls --hash-style=gnu --version-script "$native/app-symbols.map" `
-    -e _start "-Map=$base/display.map" "-L$sdk/target/lib" -o "$base/anit-graphics-pie.elf" "$base/app-crt.o" "$base/anit-title.o" "$base/anit-display.o" "$base/movie.o" "$base/lan.o" "$base/resume.o" "$base/receive.o" "$base/receive-page.o" "$base/menu.o" @movieObjects --gc-sections --as-needed --wrap=SDL_CreateRGBSurfaceWithFormat_REAL --wrap=nl_langinfo --wrap=___mb_cur_max --wrap=PS5_Keyboard_Init --wrap=PS5_Keyboard_Open --wrap=PS5_Keyboard_PumpEvents @displayLibs @stubs
+    -e _start "-Map=$base/display.map" "-L$sdk/target/lib" -o "$base/anit-graphics-pie.elf" "$base/app-crt.o" "$base/anit-title.o" "$base/anit-display.o" "$base/movie.o" "$base/lan.o" "$base/resume.o" "$base/receive.o" "$base/bridge.o" "$base/receive-page.o" "$base/menu.o" @movieObjects --gc-sections --as-needed --wrap=SDL_CreateRGBSurfaceWithFormat_REAL --wrap=nl_langinfo --wrap=___mb_cur_max --wrap=PS5_Keyboard_Init --wrap=PS5_Keyboard_Open --wrap=PS5_Keyboard_PumpEvents @displayLibs @stubs
 Check
 & $tool link --in "$base/anit-graphics-pie.elf" --out "$base/anit-graphics-native.elf" --stub-dir "$sdk/target/lib" `
    --module-sdk 0x02000009 --companion-sdk 0x08050001 --file-name eboot.elf

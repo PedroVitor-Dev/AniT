@@ -61,3 +61,24 @@ O teste do receptor no Windows verificou o carregamento da página, o PIN,
 a cópia íntegra do MP4 e a preservação do episódio anterior após erro de
 formato ou interrupção. A aceitação de TCP e a escrita no PS5 aguardam
 validação no console.
+
+## Conexão com o episódio no AniT para Windows
+
+No PS5, abra a tela de recebimento com Quadrado. No cartão do episódio no
+Windows, clique em PS5, informe o endereço e o PIN da TV e escolha
+Enviar episódio e posição. O AniT usa um MP4 disponível na biblioteca. Para
+usar uma cópia preparada com Preparar-Episodio.ps1, marque a opção de escolher
+outro arquivo e selecione o MP4 do mesmo episódio.
+
+O PS5 associa o arquivo recebido ao episódio e ao perfil do Windows. Ao abrir
+o cartão do destino, a reprodução começa na posição enviada. Posição e
+conclusão ficam na pasta gravável do vídeo enviado. O console registra o
+progresso na pausa, ao voltar e a cada dez segundos durante a reprodução.
+
+Para trazer o progresso, volte à tela de recebimento e abra o mesmo episódio
+e perfil no Windows. Informe o PIN atual e use Trazer progresso do PS5. O
+AniT mostra as duas posições e pede confirmação antes de atualizar o perfil.
+Faça a importação antes de enviar outro episódio ao mesmo destino. O modo
+de envio recebe um episódio por destino, e um novo envio substitui o anterior.
+Esse fluxo usa o upload direto do AniT para Windows. Envio via navegador e
+reprodução pela opção Rede local têm seus fluxos próprios.
