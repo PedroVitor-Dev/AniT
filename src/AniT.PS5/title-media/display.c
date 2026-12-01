@@ -157,3 +157,4 @@ void anit_display_close(SDL_Window *window)
     SDL_DestroyWindow(window);
     SDL_Quit();
 }
+#include "receive-display.inc"

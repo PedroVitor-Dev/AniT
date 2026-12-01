@@ -1,10 +1,12 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "movie.h"
+#include "receive.h"
 
 typedef struct SDL_Window SDL_Window;
 int anit_display_open(SDL_Window **window);
 int anit_display_draw(SDL_Window *window, int selected, unsigned glow);
+int anit_display_receive(SDL_Window *, const char *, const char *, int, unsigned);
 void anit_display_close(SDL_Window *window);
 const char *anit_display_error(void);
 
@@ -22,7 +24,7 @@ enum {
     PAD_L1 = 0x400, PAD_R1 = 0x800, PAD_TRIANGLE = 0x1000,
     PAD_UP = 0x10, PAD_RIGHT = 0x20, PAD_DOWN = 0x40,
     PAD_LEFT = 0x80,
-    PAD_CIRCLE = 0x2000,
+    PAD_CIRCLE = 0x2000, PAD_SQUARE = 0x8000,
     PAD_CROSS = 0x4000
 };
 
@@ -107,14 +109,15 @@ int main(void)
         return 1;
     }
     int choice = 0, playing = 0, paused = 0, dirty = 1;
-    int preview = 0, warned = 0;
+    int preview = 0, warned = 0, receiving = 0;
+    unsigned shown = 0;
     uint64_t next_save = 0;
     uint64_t deadline = 0;
     uint64_t glow_start = sceKernelGetProcessTime();
     unsigned previous_glow = 0;
     uint32_t previous = 0;
     for (;;) {
-        if (!playing) {
+        if (!playing && !receiving) {
             const uint64_t elapsed = sceKernelGetProcessTime() - glow_start;
             const unsigned glow = elapsed < 540000 ? 6 - (unsigned)(elapsed / 90000) : 0;
             if ((dirty || glow != previous_glow) && anit_display_draw(window, choice, glow) < 0) {
@@ -130,6 +133,38 @@ int main(void)
             pressed = state[0] & ~previous;
             previous = state[0];
         }
+        if (receiving) {
+            if (pressed & PAD_CIRCLE) {
+                receive_stop();
+                receiving = 0;
+                dirty = 1;
+            } else {
+                receive_tick(sceKernelGetProcessTime());
+                unsigned completed = receive_revision();
+                if (completed != shown) {
+                    shown = completed;
+                    if (anit_display_receive(window, receive_address(), receive_pin(), receive_to_usb(), shown) < 0) {
+                        notify(anit_display_error());
+                        break;
+                    }
+                }
+                sceKernelUsleep(2000);
+            }
+            continue;
+        }
+        if (!playing && (pressed & PAD_SQUARE)) {
+            const char *error = receive_start();
+            if (error) notify(error);
+            else if (anit_display_receive(window, receive_address(), receive_pin(), receive_to_usb(), 0) < 0) {
+                notify(anit_display_error());
+                break;
+            } else {
+                receiving = 1;
+                shown = 0;
+                notify("AniT: abra o endereco da TV no navegador do PC.");
+            }
+            continue;
+        }
         if (pressed & PAD_CIRCLE) {
             if (!playing) break;
             if (choice != 3) checkpoint(&warned);
@@ -138,7 +173,7 @@ int main(void)
             dirty = 1;
             continue;
         }
-        if (!playing) {
+        if (!playing && !receiving) {
             int next = choice;
             if (pressed & PAD_LEFT) next &= ~1;
             if (pressed & PAD_RIGHT) next |= 1;
@@ -204,6 +239,7 @@ int main(void)
         sceKernelUsleep(playing && (!paused || preview) ? 1000 : 12000);
     }
     movie_close();
+    receive_stop();
     anit_display_close(window);
     scePadClose(pad);
     return 0;

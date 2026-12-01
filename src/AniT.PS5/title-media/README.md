@@ -43,3 +43,21 @@ Para regenerar a arte antes de compilar, execute Render-Menu.ps1 em
 PowerShell no Windows com -Assets apontando para a pasta assets na raiz do
 repositório. O script grava menu.bmp ao lado do código. A arte e o pacote
 foram conferidos no PC. A animação e a navegação aguardam teste no PS5.
+
+## Envio de episódios do PC no PPSA93623
+
+Na tela inicial, aperte Quadrado e mantenha a tela de recebimento aberta.
+No navegador do PC, abra o endereço mostrado no PS5, normalmente no formato
+http://IP-do-PS5:7070. Digite o PIN e envie um MP4 H.264 Baseline de até 720p
+e 2 GiB. Ao terminar, pressione Círculo e escolha o cartão indicado na TV.
+
+O AniT tenta gravar em /data/AniT/episodio.mp4. Quando a pasta não aceita
+gravação, ele busca uma pasta AniT gravável nos pendrives de usb0 a usb3.
+Um envio concluído substitui o arquivo de destino. O arquivo temporário
+é removido quando o navegador desconecta ou o modo de recebimento fecha.
+A página é servida pelo PS5. O PC usa apenas um navegador nessa operação.
+
+O teste do receptor no Windows verificou o carregamento da página, o PIN,
+a cópia íntegra do MP4 e a preservação do episódio anterior após erro de
+formato ou interrupção. A aceitação de TCP e a escrita no PS5 aguardam
+validação no console.

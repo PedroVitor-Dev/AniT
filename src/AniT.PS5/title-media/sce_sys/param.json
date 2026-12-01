@@ -2,15 +2,15 @@
   "ageLevel": { "default": 0 },
   "applicationCategoryType": 0,
   "applicationDrmType": "free",
-  "conceptId": "93622",
-  "contentId": "IV0000-PPSA93622_00-ANITMEDIA0000001",
-  "contentVersion": "01.000.014",
+  "conceptId": "93623",
+  "contentId": "IV0000-PPSA93623_00-ANITMEDIA0000001",
+  "contentVersion": "01.000.015",
   "gameIntent": { "permittedIntents": [{ "intentType": "launchActivity" }] },
   "localizedParameters": {
     "defaultLanguage": "en-US",
     "en-US": { "titleName": "AniT for PS5" },
-    "pt-BR": { "titleName": "AniT - Player de episódios" }
+    "pt-BR": { "titleName": "AniT - Enviar episódios" }
   },
   "masterVersion": "01.00",
-  "titleId": "PPSA93622"
+  "titleId": "PPSA93623"
 }

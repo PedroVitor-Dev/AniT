@@ -7,6 +7,7 @@ param(
     [Parameter(Mandatory)][string]$Pkgconf,
     [Parameter(Mandatory)][string]$NativeTool,
     [Parameter(Mandatory)][string]$RuntimeBuilder,
+    [string]$Assets = (Join-Path $PSScriptRoot '../../../assets'),
     [string]$Compiler = 'C:/Program Files/Windhawk/Compiler/bin'
 )
 $ErrorActionPreference = 'Stop'
@@ -55,6 +56,23 @@ try {
 Check
 & $clang @target -std=c11 -Wall -Wextra -Werror -c "$src/lan.c" -o "$base/lan.o"
 Check
+$page = [IO.File]::ReadAllText("$src/receive.html")
+foreach ($asset in @{ LOGO = 'logo-letter-white.png'; MASCOT = 'baki-pi/normal-sf.png' }.GetEnumerator()) {
+    $bytes = [IO.File]::ReadAllBytes((Join-Path $Assets $asset.Value))
+    $page = $page.Replace('{{' + $asset.Key + '}}', [Convert]::ToBase64String($bytes))
+}
+[IO.File]::WriteAllBytes("$base/receive-page.bin", [Text.Encoding]::UTF8.GetBytes($page + [char]0))
+$pageAsm = @"
+.section .rodata
+.global anit_receive_page
+anit_receive_page:
+.incbin "$base/receive-page.bin"
+"@
+[IO.File]::WriteAllText("$base/receive-page.S",$pageAsm)
+& $clang @target -c "$base/receive-page.S" -o "$base/receive-page.o"
+Check
+& $clang @target -std=c11 -Wall -Wextra -Werror -c "$src/receive.c" -o "$base/receive.o"
+Check
 $asm = ".section .rodata" + [char]10 + ".global anit_menu_start, anit_menu_end" + [char]10 + "anit_menu_start:" + [char]10 + ".incbin " + [char]34 + "$base/menu.bgr" + [char]34 + [char]10 + "anit_menu_end:"
 [IO.File]::WriteAllText("$base/menu.S",$asm)
 & $clang @target -c "$base/menu.S" -o "$base/menu.o"
@@ -78,7 +96,7 @@ $stubs = @(Get-ChildItem "$sdk/target/lib" -Filter '*.so' |
     Sort-Object -Property Name -CaseSensitive | ForEach-Object FullName)
 & "$compiler/ld.lld.exe" -m elf_x86_64 -pie -T "$native/ps5-pie.ld" --eh-frame-hdr -z max-page-size=0x4000 `
     -mllvm -emulated-tls --hash-style=gnu --version-script "$native/app-symbols.map" `
-    -e _start "-Map=$base/display.map" "-L$sdk/target/lib" -o "$base/anit-graphics-pie.elf" "$base/app-crt.o" "$base/anit-title.o" "$base/anit-display.o" "$base/movie.o" "$base/lan.o" "$base/resume.o" "$base/menu.o" @movieObjects --gc-sections --as-needed --wrap=SDL_CreateRGBSurfaceWithFormat_REAL --wrap=nl_langinfo --wrap=___mb_cur_max --wrap=PS5_Keyboard_Init --wrap=PS5_Keyboard_Open --wrap=PS5_Keyboard_PumpEvents @displayLibs @stubs
+    -e _start "-Map=$base/display.map" "-L$sdk/target/lib" -o "$base/anit-graphics-pie.elf" "$base/app-crt.o" "$base/anit-title.o" "$base/anit-display.o" "$base/movie.o" "$base/lan.o" "$base/resume.o" "$base/receive.o" "$base/receive-page.o" "$base/menu.o" @movieObjects --gc-sections --as-needed --wrap=SDL_CreateRGBSurfaceWithFormat_REAL --wrap=nl_langinfo --wrap=___mb_cur_max --wrap=PS5_Keyboard_Init --wrap=PS5_Keyboard_Open --wrap=PS5_Keyboard_PumpEvents @displayLibs @stubs
 Check
 & $tool link --in "$base/anit-graphics-pie.elf" --out "$base/anit-graphics-native.elf" --stub-dir "$sdk/target/lib" `
    --module-sdk 0x02000009 --companion-sdk 0x08050001 --file-name eboot.elf

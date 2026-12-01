@@ -78,6 +78,6 @@ try {
     Label '↑ ↓ ← →  Navegar' 105 926 31 '#DCEEFF' 'Bold'
     Label 'X  Reproduzir / Pausar' 535 926 31 '#DCEEFF'
     Label '○  Voltar' 955 926 31 '#DCEEFF'
-    Label '△  Pular abertura' 1250 926 31 '#DCEEFF'
+    Label '□  Enviar do PC' 1250 926 31 '#DCEEFF'
     $canvas.Save($OutputPath,[Drawing.Imaging.ImageFormat]::Bmp)
 } finally { $g.Dispose(); $canvas.Dispose() }

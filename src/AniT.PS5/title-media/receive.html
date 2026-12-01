@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>AniT · Enviar episódio ao PS5</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font-family:"Segoe UI",sans-serif;color:#eaf5ff;background:#020a1a}
+body{min-height:100vh;margin:0;background:radial-gradient(ellipse at 76% 0%,#0a356d,transparent 66%);padding:clamp(1rem,6vw,5rem)}
+main{max-width:61rem;margin:auto;border:1px solid #286298;border-radius:1.75rem;background:#071b38;overflow:hidden;box-shadow:0 24px 100px #0007}
+header{display:flex;align-items:center;gap:1rem;padding:.3rem 2rem;border-bottom:1px solid #24527f;color:#b9d4f0}
+header img{width:5rem;height:5rem;object-fit:contain}
+section{display:grid;grid-template-columns:1fr 16rem;gap:2rem;padding:clamp(1.5rem,5vw,3rem)}
+h1{font-size:clamp(1.75rem,5vw,3rem);line-height:1.07;margin:0 0 1rem}
+p{color:#b9d4f0;line-height:1.55}
+form{display:grid;gap:.65rem;margin-top:1.5rem}
+input,button{font:inherit;border-radius:.7rem;padding:.85rem;border:1px solid #347bad;width:100%}
+input{background:#0b254b}
+input:focus-visible,button:focus-visible{outline:3px solid #62d6ff;outline-offset:3px}
+input[type=file]::file-selector-button{background:#153966;border:0;color:#fff;padding:.55rem;border-radius:.35rem;margin-right:.5rem}
+button{background:#62d6ff;color:#071b38;font-weight:700;cursor:pointer;margin-top:.5rem}
+button:disabled{opacity:.6;cursor:wait}
+progress{width:100%;height:.8rem;accent-color:#62d6ff}
+output{min-height:1.5em;color:#dceeff}
+aside{align-self:center;background:radial-gradient(ellipse,#154878,#071b38 72%)}
+aside img{width:100%;display:block}
+small{color:#b9d4f0}
+@media(max-width:720px){section{grid-template-columns:1fr}aside{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header><img src="data:image/png;base64,{{LOGO}}" alt="AniT"><strong>PlayStation 5</strong></header>
+<section>
+<div>
+<h1>Enviar episódio</h1>
+<p>Use o PIN da TV e selecione um MP4 com vídeo H.264 Baseline de até 720p e 2 GiB. O envio substitui o episódio atual no destino indicado no PS5.</p>
+<form id="send">
+<label for="pin">PIN da TV</label>
+<input id="pin" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required>
+<label for="episode">Episódio</label>
+<input id="episode" type="file" accept=".mp4,video/mp4" required>
+<button>Enviar ao PS5</button>
+<progress id="progress" max="100" value="0" hidden></progress>
+<output id="status" aria-live="polite"></output>
+</form>
+</div>
+<aside><img src="data:image/png;base64,{{MASCOT}}" alt="" ></aside>
+</section>
+</main>
+<script>
+const form = document.querySelector('#send');
+const status = document.querySelector('#status');
+const progress = document.querySelector('#progress');
+const button = form.querySelector('button');
+form.addEventListener('submit', event => {
+    event.preventDefault();
+    const file = document.querySelector('#episode').files[0];
+    if (!file || !/\.mp4$/i.test(file.name) || file.size < 8 || file.size > 2147483648) {
+        status.textContent = 'Escolha um MP4 de até 2 GiB.';
+        return;
+    }
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/episodio');
+    xhr.setRequestHeader('X-AniT-PIN', document.querySelector('#pin').value);
+    button.disabled = true;
+    progress.hidden = false;
+    progress.value = 0;
+    status.textContent = 'Enviando…';
+    xhr.upload.onprogress = e => {
+        if (e.lengthComputable) progress.value = 100 * e.loaded / e.total;
+    };
+    xhr.onload = () => { status.textContent = xhr.responseText || ('Resposta HTTP ' + xhr.status); };
+    xhr.onerror = () => { status.textContent = 'Conexão interrompida. Confira a tela do PS5.'; };
+    xhr.onloadend = () => { button.disabled = false; };
+    xhr.send(file);
+});
+</script>
+</body>
+</html>
